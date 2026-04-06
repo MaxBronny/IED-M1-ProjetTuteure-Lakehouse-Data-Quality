@@ -1,6 +1,6 @@
 # Lakehouse Bronze/Silver/Gold + Data Quality as Code
 
-Projet tuteuré Master 1 Big Data — mise en œuvre d'un Lakehouse multi-couches
+Projet tuteuré Master 1 Big Data, mise en œuvre d'un Lakehouse multi-couches
 (Bronze / Silver / Gold) alimenté par trois sources hétérogènes (CSV, JSON,
 Parquet) et gouverné par des contrats de données et des tests de qualité
 versionnés avec le code.
