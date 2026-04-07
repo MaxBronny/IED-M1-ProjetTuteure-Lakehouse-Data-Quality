@@ -1,0 +1,939 @@
+\documentclass[a4paper,11pt]{article}
+
+% --- Encodage et langue ---------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+
+% --- Mise en page ---------------------------------------------------
+\usepackage[top=2.3cm, bottom=2.3cm, left=2.3cm, right=2.3cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0em}
+
+% --- Symboles et listes ---------------------------------------------
+\usepackage{amssymb}
+\usepackage{enumitem}
+\setlist[itemize]{nosep, leftmargin=1.4em}
+\setlist[enumerate]{nosep, leftmargin=1.6em}
+
+% Cases a cocher pour les checklists
+\newlist{checklist}{itemize}{2}
+\setlist[checklist]{label=$\square$, leftmargin=1.6em, nosep}
+
+% --- Tableaux -------------------------------------------------------
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+
+% --- Couleurs et liens ----------------------------------------------
+\usepackage{xcolor}
+\usepackage[colorlinks=true, linkcolor=blue!60!black, urlcolor=blue!60!black, citecolor=blue!60!black]{hyperref}
+
+% --- En-tetes / pieds -----------------------------------------------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Plan de travail operationnel}
+\fancyhead[R]{\small Maxime Bronny}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection.}{0.5em}{}
+
+% =====================================================================
+\begin{document}
+
+% --- Page de garde --------------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+
+{\LARGE\bfseries Plan de travail operationnel}\\[0.4cm]
+{\LARGE\bfseries et checklist hebdomadaire}\\[1.2cm]
+
+{\Large Projet tuteure}\\[0.4cm]
+{\large Phase PI2 (avril - juin 2026)}\\[2cm]
+
+\rule{\textwidth}{0.5pt}\\[0.5cm]
+{\huge\bfseries Lakehouse Bronze/Silver/Gold\\[0.3cm]
++ Data Quality "as code"\\[0.3cm]
+{\large (MVP gouvernance Big Data)}}\\[0.5cm]
+\rule{\textwidth}{0.5pt}\\[2cm]
+
+\begin{tabular}{rl}
+\textbf{Auteur}     & Maxime Bronny \\[0.3em]
+\textbf{Formation}  & Master 1 Informatique, specialite Big Data \\[0.3em]
+\textbf{Universite} & Universite Paris 8 \\[0.3em]
+\textbf{Annee}      & 2025 - 2026 \\[0.3em]
+\textbf{Document}   & Plan d'execution personnel (hors livrables officiels) \\[0.3em]
+\end{tabular}
+
+\vfill
+{\large \today}
+\end{titlepage}
+
+% --- Sommaire -------------------------------------------------------
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introduction}
+
+Ce document est un outil de pilotage personnel. Il ne remplace pas
+le cahier des charges du projet~: il en traduit le contenu en une liste
+de taches concretes a executer semaine par semaine pendant la phase PI2.
+
+L'idee est simple. Le cahier des charges decrit le quoi (objectifs,
+exigences, architecture, planning macro). Ce document decrit le comment
+au jour le jour~: dans quel ordre faire les choses, ce qui doit etre
+livre a la fin de chaque semaine, comment savoir si la semaine est
+reellement validee, et quelles erreurs typiques eviter.
+
+L'objectif est triple~:
+\begin{itemize}
+  \item securiser l'avancement en evitant les oublis et les retours en arriere ;
+  \item detecter rapidement les semaines en derive avant qu'elles ne
+        se cumulent et ne mettent en danger le jalon suivant ;
+  \item arriver a la soutenance avec un projet complet, reproductible
+        et bien documente, sans course finale.
+\end{itemize}
+
+Le document est organise en quatre blocs~:
+\begin{enumerate}
+  \item une fiche par semaine de S1 a S10, avec objectif, prerequis,
+        checklist, livrables, points de vigilance et critere de validation ;
+  \item une section dediee aux jalons J1 a J6 ;
+  \item une synthese de l'ordre logique du projet ;
+  \item une checklist globale de reussite a verifier avant la soutenance.
+\end{enumerate}
+
+\textbf{Convention.} Les cases a cocher ($\square$) sont a remplir au
+fur et a mesure de l'avancement. Une semaine n'est consideree comme
+terminee qu'une fois son critere de validation explicitement atteint.
+
+\newpage
+
+% =====================================================================
+\section{Plan hebdomadaire (S1 a S10)}
+
+% --------------------------------------------------------------------
+\subsection{S1 - Cadrage et environnement Docker (6 - 10 avril)}
+
+\textbf{Objectif.} Disposer d'un environnement technique fonctionnel
+et d'un perimetre MVP arrete avec le tuteur.
+
+\textbf{Prerequis.} Aucun (point de depart de PI2).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item[$\boxtimes$] Relire le cahier des charges et figer la liste des exigences
+        EF retenues pour le MVP (ecarter explicitement EF-10 si non retenue).
+  \item[$\boxtimes$] Creer le squelette du depot GitLab conforme a l'arborescence
+        prevue (section 13 du cahier des charges).
+  \item[$\boxtimes$] Ecrire le \texttt{docker-compose.yml} initial avec les services~:
+        MinIO, Spark master, Spark worker, Airflow webserver, Airflow scheduler,
+        PostgreSQL, Superset.
+  \item[$\boxtimes$] Ecrire un \texttt{Makefile} avec les cibles \texttt{up}, \texttt{down},
+        \texttt{logs}, \texttt{ps}, \texttt{clean}.
+  \item[$\boxtimes$] Ecrire un \texttt{.env.example} listant toutes les variables
+        attendues (credentials MinIO, Postgres, Airflow, Superset).
+  % Note : libelle de la tache legerement incoherent avec le cahier des charges
+  % (CdC sec. 8.2 = bucket unique `lakehouse` + prefixes, non plusieurs buckets).
+  % Le script realise est conforme au CdC, donc la case est cochee.
+  \item[$\boxtimes$] Ecrire un script \texttt{scripts/init\_minio.sh} qui cree les
+        buckets \texttt{bronze}, \texttt{silver}, \texttt{gold}, \texttt{quality-reports}.
+  \item[$\boxtimes$] Verifier que \texttt{make up} demarre tous les services et
+        que les UI MinIO, Airflow et Superset repondent en local.
+  \item[$\boxtimes$] Rediger une premiere version du \texttt{README.md} avec les
+        instructions de demarrage en une commande.
+  \item[$\boxtimes$] Demarrer le plan detaille du memoire PI2 (table des matieres
+        des chapitres 4 a 6).
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item[$\boxtimes$] Depot GitLab initialise avec arborescence et README.
+  \item[$\boxtimes$] Stack Docker fonctionnelle, services accessibles.
+  \item[$\boxtimes$] Plan detaille du memoire PI2.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Ne pas versionner de secrets~: \texttt{.env} doit etre dans
+        \texttt{.gitignore} des le premier commit.
+  \item Verifier les ports occupes (8080, 8081, 8082, 8088, 9000, 9001, 5432).
+  \item Tester la stack apres un \texttt{make clean} pour s'assurer
+        qu'elle se relance proprement (idempotence).
+\end{checklist}
+
+\textbf{Critere de validation.} La commande \texttt{make up} suivie de
+l'ouverture des consoles MinIO, Airflow et Superset fonctionne sur une
+machine "vierge" (pas de fichier residuel).
+
+\textbf{Lien jalon.} Cette semaine clot le \textbf{jalon J1}.
+
+% --------------------------------------------------------------------
+\subsection{S2 - Donnees et ingestion Bronze (13 - 17 avril)}
+
+\textbf{Objectif.} Charger les sources A, B et C dans le bucket Bronze
+de MinIO via un job Spark, sans transformation.
+
+\textbf{Prerequis.} Stack Docker fonctionnelle (S1), buckets MinIO crees,
+script \texttt{scripts/generate\_data.py} operationnel.
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item[$\boxtimes$] Verifier que \texttt{generate\_data.py} produit bien les trois
+        sources (CSV journalier, JSONL journalier, Parquet mensuel)
+        avec une volumetrie raisonnable (\texttt{--scale 1} par defaut).
+  \item Documenter les schemas des trois sources dans le memoire
+        (chapitre conception).
+  \item Ecrire le job Spark \texttt{spark/jobs/ingest\_bronze.py} qui~:
+  \begin{checklist}
+    \item lit \texttt{data/generated/source\_a/*.csv} et l'ecrit dans
+          \texttt{s3a://bronze/source\_a/} partitionne par date ;
+    \item lit \texttt{data/generated/source\_b/*.jsonl} et l'ecrit dans
+          \texttt{s3a://bronze/source\_b/} partitionne par date ;
+    \item lit \texttt{data/generated/source\_c/*.parquet} et l'ecrit
+          dans \texttt{s3a://bronze/source\_c/} partitionne par mois.
+  \end{checklist}
+  \item Conserver le format d'origine en Bronze (pas de conversion en
+        Parquet a ce stade) pour respecter le principe "donnees brutes".
+  \item Tester le job en local via \texttt{spark-submit} dans le conteneur Spark.
+  \item Verifier le contenu des buckets via la console MinIO.
+  \item Rediger la partie "ingestion Bronze" du chapitre conception du memoire.
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Job Spark d'ingestion Bronze versionne.
+  \item Buckets Bronze peuples avec les trois sources.
+  \item Schemas des sources documentes.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Bien configurer l'acces S3A vers MinIO (endpoint, path-style access,
+        credentials via \texttt{.env}).
+  \item Ne pas mettre les credentials en dur dans le job Spark.
+  \item Eviter de re-ingerer les memes fichiers a chaque execution~:
+        prevoir un mecanisme simple de marqueur ou un mode \texttt{overwrite}
+        controle par parametre.
+\end{checklist}
+
+\textbf{Critere de validation.} Lancer \texttt{ingest\_bronze.py} produit
+des objets visibles dans MinIO pour les trois sources, et le job est
+re-executable sans erreur.
+
+\textbf{Lien jalon.} Pas de jalon, mais c'est le pre-requis direct de J2.
+
+% --------------------------------------------------------------------
+\subsection{S3 - Contrats de donnees et Quality Gate Bronze (20 - 24 avril)}
+
+\textbf{Objectif.} Ajouter une porte de qualite Great Expectations sur
+la couche Bronze, declenchee depuis Airflow, capable de bloquer le
+pipeline en cas de fichier non conforme.
+
+\textbf{Prerequis.} Job d'ingestion Bronze operationnel (S2).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Ecrire les contrats YAML \texttt{contracts/source\_a.yaml},
+        \texttt{contracts/source\_b.yaml}, \texttt{contracts/source\_c.yaml}~:
+        schema attendu, contraintes de nullite, contraintes d'unicite,
+        plages de valeurs, contraintes de fraicheur.
+  \item Initialiser le projet Great Expectations dans
+        \texttt{great\_expectations/}.
+  \item Generer ou ecrire les expectations Bronze a partir des contrats
+        (au minimum~: schema, types, non null sur cles, unicite des PK).
+  \item Configurer un checkpoint Bronze qui execute les expectations
+        sur les donnees du bucket Bronze.
+  \item Ecrire un premier DAG Airflow \texttt{lakehouse\_pipeline.py}
+        avec les taches~: \texttt{ingest\_bronze} $\rightarrow$
+        \texttt{qg\_bronze}.
+  \item Tester le quality gate avec un fichier volontairement corrompu
+        (colonne manquante par exemple) et verifier que la tache
+        \texttt{qg\_bronze} echoue et bloque le DAG.
+  \item Stocker un rapport de qualite (HTML + JSON) dans
+        \texttt{s3a://quality-reports/} apres chaque execution.
+  \item Avancer le chapitre conception du memoire (partie data contracts
+        et quality gates).
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Trois contrats YAML versionnes.
+  \item Suite d'expectations Bronze operationnelle.
+  \item DAG Airflow minimal avec quality gate Bronze.
+  \item Demonstration "fichier corrompu = pipeline bloque".
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Garder les contrats simples au depart~: trop de regles d'un
+        coup = trop de faux positifs.
+  \item Distinguer des le depart les expectations critiques (bloquantes)
+        des avertissements (non bloquants).
+  \item Stocker les rapports avec un nom incluant le \texttt{run\_id}
+        Airflow pour pouvoir les retrouver.
+\end{checklist}
+
+\textbf{Critere de validation.} Une execution du DAG sur des donnees
+saines reussit ; une execution sur des donnees volontairement corrompues
+echoue exactement a l'etape \texttt{qg\_bronze}, avec un rapport
+consultable.
+
+\textbf{Lien jalon.} Cette semaine clot le \textbf{jalon J2}.
+
+% --------------------------------------------------------------------
+\subsection{S4 - Couche Silver et Quality Gate Silver (27 avril - 1er mai)}
+
+\textbf{Objectif.} Construire la couche Silver (donnees nettoyees,
+normalisees, dedupliquees) et l'assortir d'une seconde porte de qualite.
+
+\textbf{Prerequis.} Quality gate Bronze operationnel (S3).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Ecrire \texttt{spark/jobs/transform\_silver.py} qui pour chaque
+        source~:
+  \begin{checklist}
+    \item lit les donnees Bronze de la journee ;
+    \item applique le nettoyage (deduplication sur cle, gestion des
+          nulls, normalisation des types et encodages, normalisation
+          des chaines) ;
+    \item ecrit le resultat en Parquet partitionne dans
+          \texttt{s3a://silver/}.
+  \end{checklist}
+  \item Documenter les regles de nettoyage appliquees a chaque source
+        dans le memoire (chapitre implementation).
+  \item Ecrire les contrats Silver (cles uniques apres deduplication,
+        plages de valeurs strictes, coherence referentielle simple
+        entre sources).
+  \item Generer les expectations Silver et configurer le checkpoint Silver.
+  \item Etendre le DAG Airflow~: \texttt{ingest\_bronze} $\rightarrow$
+        \texttt{qg\_bronze} $\rightarrow$ \texttt{transform\_silver}
+        $\rightarrow$ \texttt{qg\_silver}.
+  \item Verifier qu'une corruption introduite uniquement en Bronze
+        passe Bronze (cas non couvert par les contrats Bronze) mais
+        est bloquee par les contrats Silver, ou inversement.
+  \item Avancer le chapitre implementation du memoire.
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Job Spark Silver versionne.
+  \item Contrats et expectations Silver.
+  \item DAG Airflow etendu jusqu'a Silver inclus.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Bien isoler la logique de nettoyage par source~: ne pas faire
+        un job monolithique difficile a maintenir.
+  \item Verifier que la deduplication ne supprime pas des lignes
+        legitimes (ex.~: meme client, deux commandes le meme jour).
+  \item Garder une trace du volume entre Bronze et Silver (volume
+        ingere, volume rejete, volume nettoye) pour les KPI qualite ulterieurs.
+\end{checklist}
+
+\textbf{Critere de validation.} Le DAG s'execute jusqu'a Silver, les
+donnees Silver sont consultables dans MinIO et passent les expectations
+Silver.
+
+% --------------------------------------------------------------------
+\subsection{S5 - Couche Gold et DAG complet (4 - 8 mai)}
+
+\textbf{Objectif.} Construire les tables metier Gold et obtenir un DAG
+Airflow exploitable de bout en bout.
+
+\textbf{Prerequis.} Couche Silver operationnelle (S4).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Definir les tables metier Gold (faits et dimensions). Au minimum~:
+  \begin{checklist}
+    \item une table de faits "transactions" agregeant les achats par
+          jour / categorie / region ;
+    \item une dimension "produit" issue de la source C ;
+    \item une dimension "client" issue de la source A ;
+    \item un fait "evenements" issu de la source B (sessions par jour,
+          taux d'abandon panier, etc.).
+  \end{checklist}
+  \item Ecrire \texttt{spark/jobs/aggregate\_gold.py}.
+  \item Ecrire le DAG Airflow complet avec l'enchainement final~:
+        \texttt{ingest\_bronze} $\rightarrow$ \texttt{qg\_bronze}
+        $\rightarrow$ \texttt{transform\_silver} $\rightarrow$
+        \texttt{qg\_silver} $\rightarrow$ \texttt{aggregate\_gold}.
+  \item Configurer le DAG pour qu'il ecrive le \texttt{run\_id}, le
+        commit hash et les volumes traites dans une table PostgreSQL
+        \texttt{audit\_runs}.
+  \item Verifier qu'une execution complete bout-en-bout reussit sur
+        les donnees propres.
+  \item Avancer le chapitre implementation du memoire (partie Gold
+        et orchestration).
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Job Spark Gold versionne.
+  \item DAG Airflow complet et fonctionnel.
+  \item Table d'audit \texttt{audit\_runs} alimentee a chaque execution.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Documenter precisement les KPI metier choisis pour Gold ; ce
+        sont eux qui seront mesures plus tard dans l'experimentation.
+  \item Eviter les jointures trop couteuses ; privilegier des agregats
+        simples mais corrects.
+  \item Bien valider que la table d'audit est ecrite, meme en cas
+        d'echec d'une etape.
+\end{checklist}
+
+\textbf{Critere de validation.} Une execution unique du DAG depuis
+Airflow produit des donnees Gold visibles dans MinIO et trace le run
+dans PostgreSQL.
+
+\textbf{Lien jalon.} Cette semaine clot le \textbf{jalon J3}.
+
+% --------------------------------------------------------------------
+\subsection{S6 - Superset et tests bout-en-bout (11 - 15 mai)}
+
+\textbf{Objectif.} Brancher Superset sur la couche Gold et produire les
+deux dashboards prevus (KPI metier et KPI qualite). Effectuer des tests
+d'integration bout-en-bout.
+
+\textbf{Prerequis.} DAG complet operationnel (S5).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Configurer la connexion Superset vers MinIO/Gold (via Trino si
+        active, sinon via une copie locale Parquet ou un connecteur direct).
+  \item Creer le dashboard "KPI metier" (chiffre d'affaires, nombre de
+        transactions, repartition par categorie, evolution temporelle).
+  \item Creer le dashboard "KPI qualite" (taux de completude, taux de
+        duplicats, fraicheur, volume ingere par jour, taux d'echec
+        des tests par couche et par source).
+  \item Exporter les dashboards (JSON ou instructions de recreation)
+        et versionner dans \texttt{superset/dashboards/}.
+  \item Ecrire un test d'integration bout-en-bout~: declencher le DAG,
+        attendre son succes, verifier que les KPI metier sont mis a jour.
+  \item Documenter le processus de mise a jour des dashboards apres une
+        execution dans le memoire.
+  \item Finaliser le chapitre implementation du memoire.
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Deux dashboards Superset fonctionnels et exportes.
+  \item Test d'integration bout-en-bout passant.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Superset peut etre penible a configurer~: prevoir une marge
+        et avoir un plan B (graphiques generes en Python si Superset bloque).
+  \item Versionner les dashboards (sinon impossible a reconstruire
+        apres un \texttt{make clean}).
+  \item Verifier que les KPI calcules dans Superset correspondent
+        aux valeurs attendues sur les donnees propres.
+\end{checklist}
+
+\textbf{Critere de validation.} Les deux dashboards s'affichent et se
+mettent a jour apres une execution complete du DAG.
+
+% --------------------------------------------------------------------
+\subsection{S7 - Injection de corruptions et experimentations (18 - 22 mai)}
+
+\textbf{Objectif.} Implementer le script d'injection de corruptions
+puis executer le protocole experimental complet (baseline vs version
+gouvernee), en collectant toutes les metriques.
+
+\textbf{Prerequis.} Pipeline complet et dashboards operationnels (S6).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Ecrire \texttt{scripts/inject\_corruptions.py} qui prend en
+        entree \texttt{data/generated/} et produit en sortie une
+        version corrompue plus un manifest JSONL listant chaque
+        corruption (fichier, ligne, type, severite).
+  \item Couvrir les sept types de corruption prevus dans le cahier
+        des charges (schema drift, null spikes, duplicats, outliers,
+        late data, valeurs impossibles, types invalides).
+  \item Rendre les taux et la severite parametrables en ligne de commande.
+  \item Definir clairement les deux configurations~:
+  \begin{checklist}
+    \item baseline~: DAG ou les taches \texttt{qg\_bronze} et
+          \texttt{qg\_silver} sont desactivees ;
+    \item version gouvernee~: DAG complet avec quality gates actifs.
+  \end{checklist}
+  \item Executer pour chaque type de corruption (table 5 du cahier
+        des charges)~: une execution baseline et une execution gouvernee.
+  \item Collecter pour chaque execution~: taux de detection, temps de
+        detection, duree du DAG, ecart KPI BI par rapport aux donnees
+        propres, eventuellement consommation CPU/RAM.
+  \item Centraliser les resultats dans un fichier
+        \texttt{experiments/results.csv}.
+  \item Avancer le chapitre experimentations du memoire.
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Script d'injection avec manifest de verite terrain.
+  \item Tableau de resultats baseline vs gouverne pour les sept types
+        de corruption.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Sans manifest de verite terrain, impossible de calculer un
+        taux de detection. Le manifest est aussi important que le
+        script lui-meme.
+  \item Ne pas modifier les contrats pendant l'experimentation~: cela
+        fausserait les resultats.
+  \item Conserver la version "donnees propres" pour pouvoir comparer
+        les KPI BI obtenus avec les KPI attendus.
+\end{checklist}
+
+\textbf{Critere de validation.} Le tableau de resultats est complet pour
+les sept types de corruption, dans les deux configurations.
+
+\textbf{Lien jalon.} Cette semaine clot le \textbf{jalon J4}.
+
+% --------------------------------------------------------------------
+\subsection{S8 - Analyse des resultats et corrections (25 - 29 mai)}
+
+\textbf{Objectif.} Analyser les resultats experimentaux, produire les
+graphiques et tableaux comparatifs, corriger les defauts mineurs du
+pipeline detectes par les tests.
+
+\textbf{Prerequis.} Resultats bruts collectes (S7).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Calculer pour chaque type de corruption~: taux de detection,
+        ecart relatif des KPI metier, surcout de la version gouvernee
+        en pourcentage.
+  \item Produire les graphiques comparatifs (baseline vs gouvernee)~:
+        un graphique par metrique principale.
+  \item Identifier les corruptions mal ou non detectees, et expliquer
+        pourquoi (contrat trop laxiste, regle manquante, faux positif).
+  \item Corriger les defauts mineurs du pipeline si necessaire (sans
+        modifier le perimetre du MVP).
+  \item Rediger le chapitre resultats du memoire.
+  \item Demarrer le chapitre conclusion (synthese, limites, perspectives).
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Graphiques et tableaux d'analyse versionnes (dans \texttt{docs/}
+        ou \texttt{experiments/}).
+  \item Chapitre resultats du memoire redige.
+  \item Premiere version du chapitre conclusion.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Eviter de reouvrir des chantiers de developpement importants~:
+        priorite a l'analyse et a la redaction.
+  \item Etre honnete sur les limites observees~: c'est attendu et
+        valorise dans un memoire de recherche.
+\end{checklist}
+
+\textbf{Critere de validation.} Le chapitre resultats du memoire est
+redige avec des graphiques exploitables.
+
+% --------------------------------------------------------------------
+\subsection{S9 - Consolidation du memoire (1 - 5 juin)}
+
+\textbf{Objectif.} Avoir une version quasi-finale du memoire,
+relisible par le tuteur.
+
+\textbf{Prerequis.} Tous les chapitres au moins ebauchas (S1 a S8).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Assembler les chapitres dans le bon ordre (introduction,
+        problematique, etat de l'art, conception, implementation,
+        experimentations, resultats, conclusion).
+  \item Rediger l'introduction generale et la conclusion generale.
+  \item Verifier la coherence des notations, du vocabulaire, des
+        figures et tableaux.
+  \item Verifier la coherence avec le cahier des charges (les exigences
+        annoncees doivent toutes etre traitees ou explicitement ecartees).
+  \item Relire integralement le memoire (orthographe, grammaire,
+        formules mathematiques, references croisees).
+  \item Verifier la bibliographie.
+  \item Soumettre la version quasi-finale au tuteur (R5).
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Memoire quasi-final, complet et coherent.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Laisser au moins 24h entre deux relectures (recul indispensable).
+  \item Ne pas attendre la derniere minute pour generer la version PDF
+        finale (risque de problemes de compilation LaTeX).
+  \item Verifier la liste des figures et la table des matieres.
+\end{checklist}
+
+\textbf{Critere de validation.} Le memoire compile sans erreur, les
+references croisees sont correctes, et la version est envoyee au tuteur.
+
+\textbf{Lien jalon.} Cette semaine clot le \textbf{jalon J5}.
+
+% --------------------------------------------------------------------
+\subsection{S10 - Corrections finales et soutenance (8 - 12 juin)}
+
+\textbf{Objectif.} Integrer les retours du tuteur, finaliser le memoire,
+preparer et passer la soutenance.
+
+\textbf{Prerequis.} Version quasi-finale du memoire envoyee au tuteur (S9).
+
+\textbf{Taches concretes.}
+\begin{checklist}
+  \item Integrer les corrections demandees par le tuteur.
+  \item Generer la version finale du memoire (PDF) et la deposer.
+  \item Construire les slides de soutenance (10 a 15 slides max)~:
+  \begin{checklist}
+    \item contexte et problematique ;
+    \item architecture du MVP ;
+    \item demonstration (capture d'ecran ou demo live) ;
+    \item protocole experimental ;
+    \item resultats principaux ;
+    \item limites et perspectives ;
+    \item conclusion.
+  \end{checklist}
+  \item Preparer une demonstration courte et stable (idealement
+        pre-enregistree en backup).
+  \item Repeter la soutenance au moins deux fois en condition reelle.
+  \item Preparer les reponses aux questions probables (choix techniques,
+        limites, perspectives, scalabilite).
+  \item Soutenir.
+\end{checklist}
+
+\textbf{Livrables fin de semaine.}
+\begin{checklist}
+  \item Memoire final depose.
+  \item Slides de soutenance.
+  \item Soutenance effectuee.
+\end{checklist}
+
+\textbf{Points de vigilance.}
+\begin{checklist}
+  \item Ne pas modifier le code la veille de la soutenance.
+  \item Avoir un backup local et un backup cloud du memoire et des
+        slides.
+  \item Tester le materiel de presentation (resolution, adaptateur).
+\end{checklist}
+
+\textbf{Critere de validation.} Memoire depose et soutenance effectuee.
+
+\textbf{Lien jalon.} Cette semaine clot le \textbf{jalon J6}.
+
+\newpage
+
+% =====================================================================
+\section{Jalons J1 a J6}
+
+Cette section reprend les six jalons du cahier des charges et detaille
+ce qui doit etre techniquement et documentairement pret pour les valider.
+
+% --------------------------------------------------------------------
+\subsection{J1 - Environnement et perimetre (fin S1, 10 avril)}
+
+\textbf{Ce qui doit etre valide.} Perimetre MVP arrete avec le tuteur,
+environnement Docker fonctionnel.
+
+\textbf{Pret techniquement.}
+\begin{checklist}
+  \item[$\boxtimes$] \texttt{docker-compose.yml}, \texttt{Makefile}, \texttt{.env.example}
+        en place.
+  \item[$\boxtimes$] Stack qui demarre en une commande sur une machine vierge.
+  \item[$\boxtimes$] Buckets MinIO crees, UI Airflow et Superset accessibles.
+\end{checklist}
+
+\textbf{Pret cote documentation.}
+\begin{checklist}
+  \item[$\boxtimes$] Liste figee des exigences EF retenues pour le MVP.
+  \item Plan detaille du memoire PI2.
+  \item[$\boxtimes$] README a jour.
+\end{checklist}
+
+\textbf{Si J1 n'est pas atteint.} S2 ne peut pas demarrer (pas
+d'environnement pour heberger Bronze). Risque de retard cumulatif sur
+toutes les semaines suivantes. Priorite absolue avant le 10 avril.
+
+% --------------------------------------------------------------------
+\subsection{J2 - Bronze + quality gate operationnels (fin S3, 24 avril)}
+
+\textbf{Ce qui doit etre valide.} Pipeline Bronze operationnel avec
+quality gate Bronze, capable de bloquer un fichier corrompu.
+
+\textbf{Pret techniquement.}
+\begin{checklist}
+  \item Job Spark d'ingestion Bronze.
+  \item Trois contrats YAML (sources A, B, C).
+  \item Suite Great Expectations Bronze configuree.
+  \item DAG Airflow minimal avec quality gate Bronze.
+  \item Demonstration "fichier corrompu = pipeline bloque".
+\end{checklist}
+
+\textbf{Pret cote documentation.}
+\begin{checklist}
+  \item Chapitre conception du memoire avance (parties Bronze, contrats,
+        quality gates).
+\end{checklist}
+
+\textbf{Si J2 n'est pas atteint.} Toute la suite (Silver, Gold,
+experimentations) repose sur ce socle. Un retard ici se propage
+mecaniquement jusqu'a la soutenance. Renegocier le perimetre avec le
+tuteur si necessaire (par exemple~: une seule source plutot que trois).
+
+% --------------------------------------------------------------------
+\subsection{J3 - Pipeline complet bout-en-bout (fin S5, 8 mai)}
+
+\textbf{Ce qui doit etre valide.} DAG Airflow complet executable de
+bout en bout, produisant des donnees Gold.
+
+\textbf{Pret techniquement.}
+\begin{checklist}
+  \item Job Spark Silver et job Spark Gold.
+  \item Contrats et expectations Silver.
+  \item DAG Airflow~: ingestion + QG Bronze + Silver + QG Silver +
+        Gold, qui s'execute en succes sur des donnees propres.
+  \item Table d'audit \texttt{audit\_runs} en PostgreSQL.
+\end{checklist}
+
+\textbf{Pret cote documentation.}
+\begin{checklist}
+  \item Chapitre implementation du memoire avance jusqu'a Gold.
+\end{checklist}
+
+\textbf{Si J3 n'est pas atteint.} Les experimentations de S7 ne pourront
+pas avoir lieu sans pipeline complet. C'est le moment ou il faut
+arbitrer~: simplifier Silver/Gold plutot que de glisser sur le planning.
+
+% --------------------------------------------------------------------
+\subsection{J4 - Resultats experimentaux (fin S7, 22 mai)}
+
+\textbf{Ce qui doit etre valide.} Resultats experimentaux baseline vs
+version gouvernee collectes pour les sept types de corruption.
+
+\textbf{Pret techniquement.}
+\begin{checklist}
+  \item Script d'injection de corruptions plus manifest de verite terrain.
+  \item Configuration baseline (sans QG) et configuration gouvernee
+        (avec QG) executables au choix.
+  \item Tableau de resultats \texttt{experiments/results.csv} complet.
+  \item Dashboards Superset operationnels (KPI metier et KPI qualite).
+\end{checklist}
+
+\textbf{Pret cote documentation.}
+\begin{checklist}
+  \item Chapitre experimentations du memoire en cours.
+\end{checklist}
+
+\textbf{Si J4 n'est pas atteint.} Pas de resultats = pas d'analyse =
+chapitre resultats vide. Reduire le nombre de types de corruption testes
+plutot que de tout repousser.
+
+% --------------------------------------------------------------------
+\subsection{J5 - Memoire quasi-final (fin S9, 5 juin)}
+
+\textbf{Ce qui doit etre valide.} Version quasi-finale du memoire
+soumise au tuteur pour relecture.
+
+\textbf{Pret techniquement.}
+\begin{checklist}
+  \item Code et donnees figes (pas de modification majeure prevue).
+  \item Tag Git de la version utilisee pour les experimentations.
+\end{checklist}
+
+\textbf{Pret cote documentation.}
+\begin{checklist}
+  \item Memoire complet (introduction, problematique, etat de l'art,
+        conception, implementation, experimentations, resultats, conclusion).
+  \item Bibliographie verifiee.
+  \item Liste des figures et table des matieres correctes.
+  \item Memoire envoye au tuteur via le canal habituel.
+\end{checklist}
+
+\textbf{Si J5 n'est pas atteint.} Le tuteur ne pourra pas relire en S10
+et la version finale risque de contenir des defauts non corriges.
+
+% --------------------------------------------------------------------
+\subsection{J6 - Depot et soutenance (fin S10, 12 juin)}
+
+\textbf{Ce qui doit etre valide.} Memoire final depose et soutenance
+effectuee.
+
+\textbf{Pret techniquement.}
+\begin{checklist}
+  \item Demo stable (live ou enregistree).
+  \item Tag Git de la version finale.
+\end{checklist}
+
+\textbf{Pret cote documentation.}
+\begin{checklist}
+  \item Memoire final (PDF) depose dans les delais.
+  \item Slides de soutenance pretes.
+  \item Reponses aux questions probables preparees.
+\end{checklist}
+
+\textbf{Si J6 n'est pas atteint.} Penalite directe sur la note. Ne
+prendre aucun risque sur cette ligne d'arrivee~: tout doit etre pret
+48h avant.
+
+\newpage
+
+% =====================================================================
+\section{Ordre logique du projet}
+
+Au-dela du planning hebdomadaire, voici l'ordre logique des grands
+chantiers du projet. Chaque etape conditionne la suivante~: il est
+inutile de commencer une etape si la precedente n'est pas validee.
+
+\begin{enumerate}
+  \item \textbf{Mettre en place l'environnement} (S1).
+        Stack Docker, MinIO, Airflow, Spark, PostgreSQL, Superset.
+        Sans ca, rien ne peut tourner.
+  \item \textbf{Preparer les donnees} (S1-S2).
+        Generer les trois sources (CSV, JSONL, Parquet). Verifier la
+        coherence inter-sources et la volumetrie.
+  \item \textbf{Construire la couche Bronze} (S2).
+        Ingerer les sources telles quelles dans MinIO. C'est le socle
+        de toute la suite.
+  \item \textbf{Ecrire les contrats de donnees} (S3).
+        Schemas YAML pour chaque source. Sans contrats, pas de tests.
+  \item \textbf{Mettre en place les Quality Gates} (S3 puis S4).
+        Great Expectations + DAG Airflow capable de bloquer le pipeline.
+  \item \textbf{Construire la couche Silver} (S4).
+        Nettoyage, normalisation, deduplication. Quality gate Silver.
+  \item \textbf{Construire la couche Gold} (S5).
+        Tables metier (faits et dimensions). DAG complet bout-en-bout.
+  \item \textbf{Brancher Superset} (S6).
+        Dashboards KPI metier et KPI qualite. Tests d'integration.
+  \item \textbf{Injecter les corruptions et experimenter} (S7).
+        Script d'injection avec manifest. Baseline vs version gouvernee.
+        Collecte des metriques.
+  \item \textbf{Analyser les resultats} (S8).
+        Graphiques, tableaux, interpretation, identification des limites.
+  \item \textbf{Memoire et soutenance} (S9-S10).
+        Consolidation, relecture, depot, slides, soutenance.
+\end{enumerate}
+
+\textbf{Regle d'or.} Si une etape derape, la priorite est de reduire
+le perimetre de cette etape (par exemple~: une seule source au lieu
+de trois) plutot que de tout decaler. Mieux vaut un pipeline complet
+sur une source qu'un pipeline partiel sur trois sources.
+
+\newpage
+
+% =====================================================================
+\section{Checklist globale de reussite (avant soutenance)}
+
+Cette section regroupe les grands elements a verifier avant la
+soutenance. C'est l'inventaire final, independant des semaines~: si
+un seul element est manquant, le projet n'est pas pret.
+
+\subsection{Depot GitLab}
+\begin{checklist}
+  \item[$\boxtimes$] Arborescence conforme a la section 13 du cahier des charges.
+  \item[$\boxtimes$] README clair, instructions de demarrage en une commande.
+  \item Historique de commits propre, avec messages explicites.
+  \item Branches utilisees de maniere coherente (au moins \texttt{main}
+        + branches de feature).
+  \item Tag Git pour la version utilisee dans les experimentations.
+  \item Tag Git pour la version finale soutenance.
+  \item[$\boxtimes$] Pas de secrets versionnes ; \texttt{.env} ignore.
+\end{checklist}
+
+\subsection{Infrastructure reproductible}
+\begin{checklist}
+  \item[$\boxtimes$] \texttt{docker-compose.yml} fonctionnel sur une machine vierge.
+  \item \texttt{Makefile} avec cibles \texttt{up}, \texttt{down}, \texttt{clean},
+        \texttt{logs}, \texttt{ingest}, \texttt{run}.
+  \item[$\boxtimes$] Script d'initialisation MinIO operationnel.
+  \item[$\boxtimes$] Documentation technique a jour (separee du cahier des charges).
+\end{checklist}
+
+\subsection{Pipeline Bronze / Silver / Gold}
+\begin{checklist}
+  \item Job Spark d'ingestion Bronze pour les trois formats.
+  \item Job Spark de transformation Silver.
+  \item Job Spark d'agregation Gold.
+  \item DAG Airflow complet, executable de bout en bout.
+  \item Table d'audit \texttt{audit\_runs} alimentee a chaque execution.
+\end{checklist}
+
+\subsection{Quality Gates et contrats}
+\begin{checklist}
+  \item Trois contrats YAML versionnes (sources A, B, C).
+  \item Contrats Silver versionnes.
+  \item Suites Great Expectations Bronze et Silver operationnelles.
+  \item Demonstration "fichier corrompu = pipeline bloque" rejouable.
+  \item Rapports HTML et JSON stockes apres chaque execution.
+\end{checklist}
+
+\subsection{Dashboards}
+\begin{checklist}
+  \item Dashboard KPI metier fonctionnel.
+  \item Dashboard KPI qualite fonctionnel.
+  \item Dashboards exportes (JSON ou instructions de recreation).
+\end{checklist}
+
+\subsection{Experimentations}
+\begin{checklist}
+  \item Script d'injection de corruptions parametrable.
+  \item Manifest de verite terrain genere a chaque injection.
+  \item Configurations baseline et gouvernee disponibles.
+  \item Resultats collectes pour les sept types de corruption.
+  \item Graphiques et tableaux comparatifs produits.
+  \item Analyse honnete des limites et faux positifs.
+\end{checklist}
+
+\subsection{Memoire}
+\begin{checklist}
+  \item Introduction generale.
+  \item Problematique et etat de l'art (PI1 reutilise et eventuellement
+        retravaille).
+  \item Chapitre conception.
+  \item Chapitre implementation.
+  \item Chapitre experimentations.
+  \item Chapitre resultats.
+  \item Conclusion generale et perspectives.
+  \item Bibliographie verifiee.
+  \item Liste des figures et table des matieres correctes.
+  \item Pas de coquilles majeures (au moins deux relectures).
+  \item Coherence avec le cahier des charges (toutes les exigences
+        EF traitees ou explicitement ecartees).
+\end{checklist}
+
+\subsection{Soutenance}
+\begin{checklist}
+  \item Slides structurees (10 a 15 slides).
+  \item Demo stable (live ou enregistree en backup).
+  \item Reponses preparees aux questions probables (choix techniques,
+        limites, scalabilite, perspectives).
+  \item Repetitions effectuees en condition reelle.
+  \item Materiel verifie (resolution, adaptateur, batterie).
+\end{checklist}
+
+\vspace{1cm}
+
+\textbf{Regle finale.} Le projet est pret pour la soutenance lorsque
+toutes les cases ci-dessus sont cochees, et seulement a ce moment-la.
+
+\end{document}
