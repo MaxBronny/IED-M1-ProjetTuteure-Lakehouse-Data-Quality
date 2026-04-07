@@ -1,19 +1,33 @@
-"""Generate Lakehouse Bronze input data from Olist raw CSV files.
+"""Genere les donnees d'entree de la couche Bronze a partir des CSV Olist bruts.
 
-This script prepares three heterogeneous data sources to feed a Bronze layer:
+Ce script construit trois sources de donnees heterogenes destinees a alimenter
+la couche Bronze du Lakehouse. L'objectif est de simuler un environnement
+realiste comportant plusieurs formats et plusieurs cadences d'arrivee, afin
+de tester l'ingestion multi-format et les contrats de qualite en aval.
 
-* Source A — daily CSV files containing flattened transactions (joined orders,
-  items, payments and customers).
-* Source B — daily JSON Lines files containing fully synthetic user events
-  (login / page_view / add_to_cart / purchase / logout) consistent with
-  Source A purchases.
-* Source C — monthly Parquet files containing the product reference (SCD2-like
-  ``valid_from`` / ``valid_to``).
+* Source A : fichiers CSV journaliers contenant les transactions aplaties
+  (jointure des tables orders, order_items, order_payments et customers
+  d'Olist). Une ligne = une ligne de commande, avec le client, le paiement
+  et l'horodatage de la commande.
+* Source B : fichiers JSON Lines journaliers contenant des evenements
+  utilisateurs entierement synthetiques (login, page_view, add_to_cart,
+  purchase, logout). Les sessions sont reconstruites de maniere coherente
+  avec les achats de la Source A : pour chaque commande, on emet une
+  session complete (login -> consultations -> ajouts panier -> achat ->
+  deconnexion), plus quelques sessions orphelines de simple navigation.
+* Source C : fichiers Parquet mensuels contenant le referentiel des
+  produits, structure facon SCD2 (slowly changing dimension de type 2)
+  avec les colonnes ``valid_from`` et ``valid_to``. Cela permet de garder
+  l'historique des changements de catalogue dans le temps.
 
-The script can scale the volume of data with the ``--scale`` factor: each
-original transaction line is augmented with ``scale - 1`` synthetic siblings,
-generated through Faker, that keep the original product catalogue and pricing
-distribution.
+Le script peut faire varier le volume des donnees produites grace au
+parametre ``--scale``. Pour ``--scale N``, chaque transaction d'origine
+est augmentee de ``N - 1`` lignes synthetiques generees via la
+bibliotheque Faker. Les nouvelles lignes reutilisent le catalogue produit
+et la distribution de prix d'origine, mais recoivent de nouveaux
+identifiants et un leger jitter sur les montants et les horodatages.
+Cela permet d'augmenter la volumetrie sans casser la coherence
+statistique des donnees.
 
 Usage
 -----
@@ -25,7 +39,10 @@ Usage
         --scale 1 \
         --seed 42
 
-The script is idempotent: re-running it wipes ``data/generated/`` first.
+Le script est idempotent : a chaque execution, le repertoire
+``data/generated/`` est d'abord vide puis reconstruit a l'identique
+(a graine ``--seed`` egale). Cette propriete garantit la reproductibilite
+des experimentations menees plus tard sur le pipeline.
 """
 
 from __future__ import annotations
