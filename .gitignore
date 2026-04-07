@@ -97,3 +97,9 @@ superset/superset.db
 # ---------------------------------------------------------------------------
 .DS_Store
 Thumbs.db
+
+# ---------------------------------------------------------------------------
+# Documents de pilotage personnel (non versionnés sur GitLab)
+# ---------------------------------------------------------------------------
+docs/memoire_pi2/
+docs/plan_travail_operationnel/
