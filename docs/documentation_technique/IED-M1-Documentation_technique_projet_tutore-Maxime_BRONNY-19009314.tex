@@ -29,6 +29,7 @@
 
 % ─── Graphiques ─────────────────────────────────────────────────────
 \usepackage{graphicx}
+\usepackage{eso-pic}
 \usepackage{float}
 
 % ─── Divers ─────────────────────────────────────────────────────────
@@ -48,32 +49,18 @@
 % =====================================================================
 \begin{document}
 
-% ─── Page de garde ──────────────────────────────────────────────────
-\begin{titlepage}
-\centering
-\vspace*{3cm}
-
-{\LARGE\bfseries Documentation technique}\\[0.8cm]
-{\Large Projet tuteuré}\\[1.5cm]
-
-\rule{\textwidth}{0.5pt}\\[0.6cm]
-{\huge\bfseries Lakehouse Bronze/Silver/Gold\\[0.3cm]
-+ Data Quality « as code »\\[0.3cm]
-{\large (MVP gouvernance Big Data)}}\\[0.6cm]
-\rule{\textwidth}{0.5pt}\\[2.5cm]
-
-\begin{tabular}{rl}
-\textbf{Auteur}     & Maxime Bronny \\[0.3em]
-\textbf{Formation}  & Master Informatique, spécialité Big Data \\[0.3em]
-\textbf{Année}      & 2025 -- 2026 \\[0.3em]
-\end{tabular}
-
-\vfill
-{\large \today}
-\end{titlepage}
+% ─── Page de garde (image plein A4) ─────────────────────────────────
+\thispagestyle{empty}
+\AddToShipoutPictureBG*{%
+  \put(0,0){%
+    \includegraphics[width=\paperwidth,height=\paperheight,keepaspectratio]%
+      {Page_de_presentation_documentation_technique.png}%
+  }%
+}
+\mbox{}
+\clearpage
 
 % ─── Table des matières ─────────────────────────────────────────────
-\newpage
 \tableofcontents
 \newpage
 
