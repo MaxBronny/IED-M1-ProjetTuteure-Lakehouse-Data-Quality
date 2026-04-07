@@ -30,6 +30,7 @@
 
 % ─── Graphiques ─────────────────────────────────────────────────────
 \usepackage{graphicx}
+\usepackage{eso-pic}
 \usepackage{float}
 \usepackage{tikz}
 \usetikzlibrary{positioning, arrows.meta, fit, backgrounds, shapes.geometric}
@@ -51,32 +52,18 @@
 % =====================================================================
 \begin{document}
 
-% ─── Page de garde ──────────────────────────────────────────────────
-\begin{titlepage}
-\centering
-\vspace*{3cm}
-
-{\LARGE\bfseries Cahier des charges}\\[0.8cm]
-{\Large Projet tuteuré}\\[1.5cm]
-
-\rule{\textwidth}{0.5pt}\\[0.6cm]
-{\huge\bfseries Lakehouse Bronze/Silver/Gold\\[0.3cm]
-+ Data Quality « as code »\\[0.3cm]
-{\large (MVP gouvernance Big Data)}}\\[0.6cm]
-\rule{\textwidth}{0.5pt}\\[2.5cm]
-
-\begin{tabular}{rl}
-\textbf{Auteur}     & Maxime Bronny \\[0.3em]
-\textbf{Formation}  & Master Informatique, spécialité Big Data \\[0.3em]
-\textbf{Année}      & 2025 -- 2026 \\[0.3em]
-\end{tabular}
-
-\vfill
-{\large \today}
-\end{titlepage}
+% ─── Page de garde (image plein A4) ─────────────────────────────────
+\thispagestyle{empty}
+\AddToShipoutPictureBG*{%
+  \put(0,0){%
+    \includegraphics[width=\paperwidth,height=\paperheight,keepaspectratio]%
+      {Page_de_presentation_cahier_des_charges.png}%
+  }%
+}
+\mbox{}
+\clearpage
 
 % ─── Table des matières ─────────────────────────────────────────────
-\newpage
 \tableofcontents
 \newpage
 
@@ -552,7 +539,7 @@ historisés dans PostgreSQL et les indicateurs sont restitués via Superset.
 \node[process, below=0.6cm of json] (ingest) {Ingestion (Spark)};
 
 % --- Bronze ---
-\node[storage, below=0.55cm of ingest] (bronze) {MinIO -- Bronze};
+\node[storage, below=0.55cm of ingest] (bronze) {MinIO - Bronze};
 
 % --- QG Bronze ---
 \node[qgate, below=0.5cm of bronze] (qg1) {QG};
@@ -560,7 +547,7 @@ historisés dans PostgreSQL et les indicateurs sont restitués via Superset.
 
 % --- Silver ---
 \node[process, below=0.5cm of qg1] (transform) {Nettoyage (Spark)};
-\node[storage, below=0.5cm of transform] (silver) {MinIO -- Silver};
+\node[storage, below=0.5cm of transform] (silver) {MinIO - Silver};
 
 % --- QG Silver ---
 \node[qgate, below=0.5cm of silver] (qg2) {QG};
@@ -568,7 +555,7 @@ historisés dans PostgreSQL et les indicateurs sont restitués via Superset.
 
 % --- Gold ---
 \node[process, below=0.5cm of qg2] (aggregate) {Agrégation (Spark)};
-\node[storage, below=0.5cm of aggregate] (gold) {MinIO -- Gold};
+\node[storage, below=0.5cm of aggregate] (gold) {MinIO - Gold};
 
 % --- Superset ---
 \node[service, below=0.6cm of gold] (superset) {Superset (dashboards)};
@@ -659,7 +646,7 @@ dans l'ordre décrit, avec gestion des dépendances et des reprises sur erreur.
   Nœud worker Spark (1 à N instances). \\
 \texttt{airflow-webserver} & \texttt{apache/airflow} & 8082 &
   Interface web d'Airflow. \\
-\texttt{airflow-scheduler} & \texttt{apache/airflow} & -- &
+\texttt{airflow-scheduler} & \texttt{apache/airflow} & - &
   Planificateur des DAG Airflow. \\
 \texttt{postgres} & \texttt{postgres:15} & 5432 &
   Base de métadonnées (Airflow, résultats tests, catalogue). \\
@@ -990,7 +977,7 @@ si l'avancement le permet, et sont documentés comme perspectives.
 \endfoot
 
 S1 &
-6--10 avr. &
+6-10 avr. &
 Cadrage final du périmètre MVP.
 Mise en place de l'environnement Docker Compose
 (MinIO, Spark, Airflow, PostgreSQL).
@@ -999,7 +986,7 @@ Plan détaillé du mémoire PI2. \\
 \midrule
 
 S2 &
-13--17 avr. &
+13-17 avr. &
 Sélection et préparation des jeux de données.
 Développement du pipeline d'ingestion Bronze
 (CSV, JSON, Parquet vers MinIO). &
@@ -1007,7 +994,7 @@ Rédaction du chapitre conception. \\
 \midrule
 
 S3 &
-20--24 avr. &
+20-24 avr. &
 Écriture des contrats de données YAML.
 Implémentation des tests Great Expectations
 pour la couche Bronze.
@@ -1016,7 +1003,7 @@ Rédaction du chapitre conception (suite). \\
 \midrule
 
 S4 &
-27 avr.--1\textsuperscript{er} mai &
+27 avr.-1\textsuperscript{er} mai &
 Développement des transformations Silver
 (nettoyage, normalisation, déduplication).
 Quality gate Silver dans le DAG Airflow. &
@@ -1024,14 +1011,14 @@ Rédaction du chapitre implémentation. \\
 \midrule
 
 S5 &
-4--8 mai &
+4-8 mai &
 Développement des agrégations Gold (tables métier).
 DAG Airflow complet (ingestion, tests, transformations, chargement). &
 Rédaction du chapitre implémentation (suite). \\
 \midrule
 
 S6 &
-11--15 mai &
+11-15 mai &
 Mise en place de Superset.
 Création des dashboards (KPI métier et KPI qualité).
 Tests d'intégration bout-en-bout. &
@@ -1039,7 +1026,7 @@ Rédaction du chapitre implémentation (fin). \\
 \midrule
 
 S7 &
-18--22 mai &
+18-22 mai &
 Implémentation du script d'injection de corruptions.
 Exécution du protocole expérimental
 (baseline sans quality gates, puis version gouvernée).
@@ -1048,7 +1035,7 @@ Rédaction du chapitre expérimentations. \\
 \midrule
 
 S8 &
-25--29 mai &
+25-29 mai &
 Analyse des résultats expérimentaux.
 Production des graphiques et tableaux comparatifs.
 Corrections mineures du pipeline si nécessaire. &
@@ -1056,7 +1043,7 @@ Rédaction des chapitres résultats et conclusion. \\
 \midrule
 
 S9 &
-1--5 juin &
+1-5 juin &
 Consolidation du mémoire~: assemblage des chapitres,
 vérification de la cohérence, ajout de l'introduction
 et de la conclusion générales. Relecture complète. &
@@ -1064,7 +1051,7 @@ Consolidation et relecture. \\
 \midrule
 
 S10 &
-8--12 juin &
+8-12 juin &
 Corrections finales du mémoire.
 Préparation des slides de soutenance.
 Répétition et soutenance. &
