@@ -1,0 +1,249 @@
+# =====================================================================
+# docker-compose.yml - Lakehouse Bronze/Silver/Gold + Data Quality
+# Version initiale (MVP v1) - environnement local mono-machine
+#
+# Services :
+#   - minio              (stockage objet S3)
+#   - postgres           (metadonnees Airflow + futur audit_runs)
+#   - airflow-init       (one-shot : init DB Airflow + creation user)
+#   - airflow-webserver  (UI Airflow)
+#   - airflow-scheduler  (scheduler Airflow)
+#   - spark-master       (master Spark standalone)
+#   - spark-worker       (worker Spark standalone)
+#   - superset           (BI / dashboards)
+#
+# Premier demarrage :
+#   1. cp .env.example .env  (puis ajuster les mots de passe si besoin)
+#   2. docker compose up -d
+#   3. (premier lancement Superset uniquement)
+#      docker compose exec superset superset db upgrade
+#      docker compose exec superset superset fab create-admin \
+#          --username admin --firstname Admin --lastname User \
+#          --email admin@example.com --password admin
+#      docker compose exec superset superset init
+#
+# Composants optionnels (Trino, Prometheus, Grafana) : non inclus dans
+# cette version. A ajouter dans une iteration ulterieure.
+# =====================================================================
+
+services:
+
+  # -------------------------------------------------------------------
+  # MinIO - stockage objet local compatible S3
+  # -------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: lakehouse_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "9000:9000"   # API S3
+      - "9001:9001"   # Console web
+    volumes:
+      - minio_data:/data
+    networks:
+      - lakehouse_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # -------------------------------------------------------------------
+  # PostgreSQL - metadonnees Airflow (et future table audit_runs)
+  # -------------------------------------------------------------------
+  postgres:
+    image: postgres:15
+    container_name: lakehouse_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - lakehouse_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # -------------------------------------------------------------------
+  # Airflow - initialisation (one-shot)
+  # Cree les tables Airflow et le user admin lors du premier demarrage.
+  # Apres execution reussie, ce service s'arrete (restart: "no").
+  # -------------------------------------------------------------------
+  airflow-init:
+    image: apache/airflow:2.9.3-python3.11
+    container_name: lakehouse_airflow_init
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_ADMIN_USER}
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD}
+    user: "0:0"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/plugins:/opt/airflow/plugins
+      - airflow_logs:/opt/airflow/logs
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - airflow db migrate && airflow users create --username "$${_AIRFLOW_WWW_USER_USERNAME}" --password "$${_AIRFLOW_WWW_USER_PASSWORD}" --firstname Admin --lastname User --role Admin --email admin@example.com || true
+    networks:
+      - lakehouse_net
+
+  # -------------------------------------------------------------------
+  # Airflow - webserver
+  # -------------------------------------------------------------------
+  airflow-webserver:
+    image: apache/airflow:2.9.3-python3.11
+    container_name: lakehouse_airflow_webserver
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/plugins:/opt/airflow/plugins
+      - airflow_logs:/opt/airflow/logs
+    command: webserver
+    networks:
+      - lakehouse_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # -------------------------------------------------------------------
+  # Airflow - scheduler
+  # -------------------------------------------------------------------
+  airflow-scheduler:
+    image: apache/airflow:2.9.3-python3.11
+    container_name: lakehouse_airflow_scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/plugins:/opt/airflow/plugins
+      - airflow_logs:/opt/airflow/logs
+    command: scheduler
+    networks:
+      - lakehouse_net
+
+  # -------------------------------------------------------------------
+  # Spark - master (image officielle Apache)
+  # -------------------------------------------------------------------
+  spark-master:
+    image: apache/spark:3.5.3
+    container_name: lakehouse_spark_master
+    restart: unless-stopped
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_MASTER_HOST: spark-master
+    ports:
+      - "8080:8080"   # UI master
+      - "7077:7077"   # Port RPC master
+    volumes:
+      - ./spark/jobs:/opt/spark-jobs
+      - ./data:/opt/data
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+    networks:
+      - lakehouse_net
+
+  # -------------------------------------------------------------------
+  # Spark - worker (image officielle Apache)
+  # -------------------------------------------------------------------
+  spark-worker:
+    image: apache/spark:3.5.3
+    container_name: lakehouse_spark_worker
+    restart: unless-stopped
+    depends_on:
+      - spark-master
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_WORKER_MEMORY: 2G
+      SPARK_WORKER_CORES: "2"
+    ports:
+      - "8081:8081"   # UI worker
+    volumes:
+      - ./spark/jobs:/opt/spark-jobs
+      - ./data:/opt/data
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - spark://spark-master:7077
+    networks:
+      - lakehouse_net
+
+  # -------------------------------------------------------------------
+  # Superset - BI / dashboards
+  # Note : initialisation (db upgrade + create-admin + init) a executer
+  # une fois apres le premier demarrage (voir en-tete du fichier).
+  # -------------------------------------------------------------------
+  superset:
+    image: apache/superset:latest
+    container_name: lakehouse_superset
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_LOAD_EXAMPLES: "no"
+    ports:
+      - "8088:8088"
+    volumes:
+      - superset_home:/app/superset_home
+    networks:
+      - lakehouse_net
+
+# =====================================================================
+# Volumes nommes (donnees persistantes)
+# =====================================================================
+volumes:
+  minio_data:
+  postgres_data:
+  airflow_logs:
+  superset_home:
+
+# =====================================================================
+# Reseau commun
+# =====================================================================
+networks:
+  lakehouse_net:
+    driver: bridge
