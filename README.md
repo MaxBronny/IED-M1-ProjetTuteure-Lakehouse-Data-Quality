@@ -128,4 +128,4 @@ planning du cahier des charges.
 
 ## Auteur
 
-Maxime Bronny — Master 1 Informatique, spécialité Big Data, Université Paris 8.
+Maxime Bronny - Master 1 Informatique, spécialité Big Data, Université Paris 8.
