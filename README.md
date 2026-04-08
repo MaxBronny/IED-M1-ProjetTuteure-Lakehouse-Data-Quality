@@ -1,6 +1,6 @@
 # Lakehouse Bronze/Silver/Gold + Data Quality as Code
 
-Projet tuteuré Master 1 Informatique, spécialité Big Data — Université Paris 8.
+Projet tuteuré Master 1 Informatique, spécialité Big Data - Université Paris 8.
 
 MVP de plateforme Big Data reposant sur une architecture Lakehouse en trois
 couches (Bronze / Silver / Gold) sur stockage objet local, avec contrats de
