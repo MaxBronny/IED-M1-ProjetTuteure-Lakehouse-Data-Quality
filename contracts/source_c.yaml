@@ -1,0 +1,96 @@
+# =============================================================================
+# Contrat de donnees — Source C (Catalogue produits SCD2)
+# Couche : Bronze
+# Format : Parquet mensuel
+# =============================================================================
+
+source:
+  name: source_c
+  description: >
+    Referentiel produits structure en SCD2 (slowly changing dimension
+    type 2). Un snapshot mensuel du catalogue complet avec intervalle de
+    validite (valid_from / valid_to). Donnees issues du dataset Olist,
+    enrichies du prix median observe sur Source A.
+  format: parquet
+  cadence: mensuel
+  pattern: "products_YYYY-MM.parquet"
+  origin: scripts/generate_data.py
+  bronze_path: "s3a://lakehouse/bronze/source_c/"
+  partitioning:
+    columns: [year, month]
+    derived_from: valid_from
+
+schema:
+  - name: product_id
+    type: string
+    nullable: false
+    description: Identifiant produit (cle de jointure avec Source A)
+
+  - name: product_category_name
+    type: string
+    nullable: true
+    description: Categorie en portugais
+
+  - name: product_name_lenght
+    type: double
+    nullable: true
+    description: Longueur du nom produit (faute d'orthographe d'origine Olist)
+
+  - name: product_description_lenght
+    type: double
+    nullable: true
+    description: Longueur de la description produit
+
+  - name: product_photos_qty
+    type: double
+    nullable: true
+    description: Nombre de photos du produit
+
+  - name: product_weight_g
+    type: double
+    nullable: true
+    description: Poids en grammes
+
+  - name: product_length_cm
+    type: double
+    nullable: true
+    description: Longueur en cm
+
+  - name: product_height_cm
+    type: double
+    nullable: true
+    description: Hauteur en cm
+
+  - name: product_width_cm
+    type: double
+    nullable: true
+    description: Largeur en cm
+
+  - name: category_name_english
+    type: string
+    nullable: true
+    description: Categorie traduite en anglais
+
+  - name: unit_price
+    type: double
+    nullable: true
+    description: Prix median observe sur les transactions de Source A
+
+  - name: valid_from
+    type: timestamp
+    nullable: false
+    description: Debut de validite du snapshot (partitionnement Bronze par mois)
+
+  - name: valid_to
+    type: timestamp
+    nullable: true
+    description: Fin de validite du snapshot. Null pour le mois courant (enregistrement actif SCD2).
+
+quality:
+  primary_key: null  # composite (product_id, valid_from) — non verifiable en unicite simple
+  composite_key: [product_id, valid_from]
+  freshness:
+    cadence: mensuel
+    note: >
+      Un nouveau snapshot est attendu chaque mois. Non verifie en Bronze
+      sur donnees historiques.

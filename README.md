@@ -31,6 +31,7 @@ données et tests de qualité « as code » capables de bloquer le pipeline
 cp .env.example .env       # une seule fois, ajuster les secrets si besoin
 make up                    # démarre les 7 services en arrière-plan
 make init                  # initialise MinIO (bucket lakehouse) et Superset
+make ingest                # ingère les 3 sources dans la couche Bronze (S2)
 ```
 
 À l'issue de ces commandes :
@@ -55,6 +56,7 @@ make init                  # initialise MinIO (bucket lakehouse) et Superset
 | `make logs`      | Suit les logs de tous les services                                 |
 | `make ps`        | Affiche l'état des services                                        |
 | `make init`      | Initialise MinIO (bucket `lakehouse`) puis Superset (db + admin)   |
+| `make ingest`    | Lance le job Spark d'ingestion Bronze (3 sources)                  |
 | `make clean`     | Arrête tout et supprime les volumes nommés du projet               |
 | `make help`      | Liste les cibles disponibles                                       |
 
@@ -115,10 +117,14 @@ Le projet est en phase PI2 (avril - juin 2026). Le plan de travail détaillé
 semaine par semaine se trouve dans
 `docs/plan_travail_operationnel/plan_travail_operationnel_projet_tutore.pdf`.
 
-À ce jour, l'environnement Docker est fonctionnel (jalon J1). Le pipeline
-Bronze, les contrats de données, les quality gates, les couches Silver/Gold
-et les dashboards seront livrés au fil des semaines suivantes selon le
-planning du cahier des charges.
+À ce jour, l'environnement Docker est fonctionnel (jalon J1) et le job
+d'ingestion Bronze (`spark/jobs/ingest_bronze.py`, S2) écrit les trois
+sources sur MinIO sous `s3a://lakehouse/bronze/source_{a,b,c}/` avec un
+partitionnement Hive (par jour pour A et B, par mois pour C). Les schémas
+des sources sont documentés dans [`docs/schemas_sources.md`](docs/schemas_sources.md).
+Les contrats de données, les quality gates, les couches Silver/Gold et les
+dashboards seront livrés au fil des semaines suivantes selon le planning
+du cahier des charges.
 
 ## Documentation
 

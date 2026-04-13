@@ -1,0 +1,49 @@
+# =============================================================================
+# Checkpoint Bronze — Lakehouse Data Quality
+#
+# Execute les trois suites d'expectations Bronze (source_a, source_b,
+# source_c) sur les donnees du bucket Bronze. Utilise en conjonction
+# avec scripts/validate_bronze.py qui charge les donnees et pilote
+# l'execution.
+#
+# Structure : une validation par source, chacune associee a sa suite
+# d'expectations.
+# =============================================================================
+
+name: bronze_checkpoint
+config_version: 1.0
+class_name: Checkpoint
+run_name_template: "bronze_%Y%m%d_%H%M%S"
+
+validations:
+  - expectation_suite_name: bronze_source_a
+    description: "Validation Bronze Source A (transactions CSV)"
+    data_asset:
+      name: source_a
+      format: csv
+      path: "data/generated/source_a/"
+      bronze_path: "s3a://lakehouse/bronze/source_a/"
+
+  - expectation_suite_name: bronze_source_b
+    description: "Validation Bronze Source B (evenements JSONL)"
+    data_asset:
+      name: source_b
+      format: jsonl
+      path: "data/generated/source_b/"
+      bronze_path: "s3a://lakehouse/bronze/source_b/"
+
+  - expectation_suite_name: bronze_source_c
+    description: "Validation Bronze Source C (catalogue Parquet SCD2)"
+    data_asset:
+      name: source_c
+      format: parquet
+      path: "data/generated/source_c/"
+      bronze_path: "s3a://lakehouse/bronze/source_c/"
+
+action_list:
+  - name: store_validation_result
+    action:
+      class_name: StoreValidationResultAction
+  - name: update_data_docs
+    action:
+      class_name: UpdateDataDocsAction
