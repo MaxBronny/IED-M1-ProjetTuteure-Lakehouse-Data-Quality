@@ -1,0 +1,132 @@
+# =============================================================================
+# Contrat de donnees Silver - Source A (Transactions nettoyees)
+# Couche : Silver
+# Format : Parquet partitionne (year/month/day)
+# =============================================================================
+#
+# Ce contrat decrit l'etat attendu des transactions apres passage du job
+# spark/jobs/transform_silver.py (fonction transform_source_a). Il prolonge
+# le contrat Bronze (contracts/source_a.yaml) en y ajoutant les garanties
+# que le nettoyage Silver doit produire (deduplication, normalisation,
+# rejet des nulls critiques).
+
+source:
+  name: source_a
+  layer: silver
+  description: >
+    Transactions e-commerce nettoyees et dedupliquees. Le grain est
+    "ligne de commande" : un couple (order_id, product_id) est unique.
+  format: parquet
+  silver_path: "s3a://lakehouse/silver/source_a/"
+  partitioning:
+    columns: [year, month, day]
+    derived_from: order_purchase_timestamp
+
+schema:
+  - name: order_id
+    type: string
+    nullable: false
+    description: Identifiant de commande, trim applique, vide -> null rejete.
+
+  - name: customer_id
+    type: string
+    nullable: false
+    description: Identifiant client, trim applique.
+
+  - name: customer_city
+    type: string
+    nullable: true
+    description: Ville du client, normalisee en minuscules.
+
+  - name: customer_state
+    type: string
+    nullable: true
+    description: Code etat bresilien, normalise en majuscules.
+    values:
+      pattern: "^[A-Z]{2}$"
+
+  - name: order_purchase_timestamp
+    type: timestamp
+    nullable: false
+    description: Horodatage de la commande, casté en timestamp.
+
+  - name: product_id
+    type: string
+    nullable: false
+    description: Identifiant produit, trim applique.
+
+  - name: price
+    type: double
+    nullable: true
+    description: Prix unitaire de l'article.
+    constraints:
+      min: 0.0
+
+  - name: freight_value
+    type: double
+    nullable: true
+    description: Frais de port.
+    constraints:
+      min: 0.0
+
+  - name: payment_type
+    type: string
+    nullable: true
+    description: Mode de paiement, normalise en minuscules.
+    values:
+      enum: [credit_card, boleto, voucher, debit_card]
+
+  - name: payment_value
+    type: double
+    nullable: true
+    description: Montant total paye.
+    constraints:
+      min: 0.0
+
+  - name: year
+    type: int
+    nullable: false
+    description: Annee de partition, derivee de order_purchase_timestamp.
+  - name: month
+    type: int
+    nullable: false
+  - name: day
+    type: int
+    nullable: false
+
+quality:
+  # Cle unique apres deduplication Silver (Window row_number sur ces colonnes
+  # dans transform_source_a, en gardant la ligne au timestamp le plus recent).
+  unique_key: [order_id, product_id]
+
+  not_null:
+    - order_id
+    - customer_id
+    - product_id
+    - order_purchase_timestamp
+
+  value_ranges:
+    - column: price
+      min: 0.0
+    - column: freight_value
+      min: 0.0
+    - column: payment_value
+      min: 0.0
+
+  enums:
+    - column: payment_type
+      values: [credit_card, boleto, voucher, debit_card]
+
+  # Coherence referentielle simple : tout product_id present dans Silver
+  # source_a doit exister dans la dimension produits Silver source_c.
+  # Verification effective prevue au quality gate Silver (S4) ; declaree
+  # ici pour servir de specification.
+  referential_integrity:
+    - column: product_id
+      references:
+        source: source_c
+        column: product_id
+        note: >
+          La verification doit tolerer la temporalite SCD2 de source_c
+          (jointure sur product_id, sans contrainte stricte sur la
+          fenetre de validite valid_from / valid_to en V1).

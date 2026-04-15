@@ -1,0 +1,133 @@
+# =============================================================================
+# Contrat de donnees Silver - Source C (Catalogue produits SCD2 nettoye)
+# Couche : Silver
+# Format : Parquet partitionne (year/month)
+# =============================================================================
+#
+# Etat attendu apres transform_source_c. La structure SCD2 est preservee :
+# une ligne par couple (product_id, valid_from), avec valid_to nul pour
+# l'enregistrement actif.
+
+source:
+  name: source_c
+  layer: silver
+  description: >
+    Referentiel produits SCD2 nettoye et deduplique sur (product_id,
+    valid_from). Sert de dimension de reference pour source_a et source_b.
+  format: parquet
+  silver_path: "s3a://lakehouse/silver/source_c/"
+  partitioning:
+    columns: [year, month]
+    derived_from: valid_from
+
+schema:
+  - name: product_id
+    type: string
+    nullable: false
+    description: Identifiant produit (cle de jointure inter-sources).
+
+  - name: product_category_name
+    type: string
+    nullable: true
+    description: Categorie en portugais, normalisee en minuscules.
+
+  - name: category_name_english
+    type: string
+    nullable: true
+    description: Categorie en anglais, normalisee en minuscules.
+
+  - name: product_name_lenght
+    type: double
+    nullable: true
+    constraints:
+      min: 0.0
+  - name: product_description_lenght
+    type: double
+    nullable: true
+    constraints:
+      min: 0.0
+  - name: product_photos_qty
+    type: double
+    nullable: true
+    constraints:
+      min: 0.0
+  - name: product_weight_g
+    type: double
+    nullable: true
+    description: Poids en grammes.
+    constraints:
+      min: 0.0
+  - name: product_length_cm
+    type: double
+    nullable: true
+    constraints:
+      min: 0.0
+  - name: product_height_cm
+    type: double
+    nullable: true
+    constraints:
+      min: 0.0
+  - name: product_width_cm
+    type: double
+    nullable: true
+    constraints:
+      min: 0.0
+
+  - name: unit_price
+    type: double
+    nullable: true
+    description: Prix median observe sur Source A.
+    constraints:
+      min: 0.0
+
+  - name: valid_from
+    type: timestamp
+    nullable: false
+    description: Debut de validite SCD2.
+  - name: valid_to
+    type: timestamp
+    nullable: true
+    description: Fin de validite SCD2 (null = enregistrement actif).
+
+  - name: year
+    type: int
+    nullable: false
+  - name: month
+    type: int
+    nullable: false
+
+quality:
+  # Cle unique apres deduplication Silver. En cas de doublons, la ligne
+  # avec valid_to le plus recent (null = actif, conserve en premier) est
+  # gardee (cf. transform_source_c).
+  unique_key: [product_id, valid_from]
+
+  not_null:
+    - product_id
+    - valid_from
+
+  value_ranges:
+    - column: product_weight_g
+      min: 0.0
+    - column: product_length_cm
+      min: 0.0
+    - column: product_height_cm
+      min: 0.0
+    - column: product_width_cm
+      min: 0.0
+    - column: product_photos_qty
+      min: 0.0
+    - column: unit_price
+      min: 0.0
+
+  invariants:
+    # Coherence temporelle SCD2 : si valid_to est present, il doit etre
+    # strictement posterieur a valid_from.
+    - name: scd2_temporal_consistency
+      expression: "valid_to IS NULL OR valid_to > valid_from"
+    # Au plus un enregistrement actif (valid_to NULL) par product_id.
+    - name: scd2_single_active_record
+      expression: "COUNT(*) FILTER (WHERE valid_to IS NULL) <= 1 PER product_id"
+
+  # Source C est la dimension de reference. Pas de referential_integrity
+  # sortante : ce sont source_a et source_b qui referencent product_id ici.

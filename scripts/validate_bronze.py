@@ -137,6 +137,16 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
             return False, f"{n_dups} doublons dans '{col}'"
         return True, f"'{col}' unique"
 
+    if etype == "expect_compound_columns_to_be_unique":
+        cols = kwargs["column_list"]
+        missing = [c for c in cols if c not in df.columns]
+        if missing:
+            return False, f"colonnes absentes pour cle composite : {missing}"
+        n_dups = int(df.duplicated(subset=cols).sum())
+        if n_dups > 0:
+            return False, f"{n_dups} doublons sur cle composite {cols}"
+        return True, f"cle composite {cols} unique"
+
     if etype == "expect_column_values_to_be_between":
         col = kwargs["column"]
         if col not in df.columns:
