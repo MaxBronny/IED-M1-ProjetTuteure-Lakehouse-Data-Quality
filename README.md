@@ -13,8 +13,8 @@ données et tests de qualité « as code » capables de bloquer le pipeline
 - **Traitement** : Apache Spark (standalone, master + worker)
 - **Orchestration** : Apache Airflow (LocalExecutor)
 - **Métadonnées** : PostgreSQL 15
-- **Qualité** : Great Expectations + contrats YAML
-- **Restitution** : Apache Superset
+- **Qualité** : Great Expectations (suites JSON) + contrats YAML
+- **Restitution** : Apache Superset (stack prête, dashboards à venir)
 - **Infrastructure** : Docker Compose
 
 ## Prérequis
@@ -29,9 +29,10 @@ données et tests de qualité « as code » capables de bloquer le pipeline
 
 ```bash
 cp .env.example .env       # une seule fois, ajuster les secrets si besoin
-make up                    # démarre les 7 services en arrière-plan
+make up                    # démarre les services en arrière-plan
 make init                  # initialise MinIO (bucket lakehouse) et Superset
-make ingest                # ingère les 3 sources dans la couche Bronze (S2)
+make ingest                # ingère les 3 sources dans la couche Bronze
+make validate-bronze       # exécute le quality gate Bronze (rapports dans reports/)
 ```
 
 À l'issue de ces commandes :
@@ -49,16 +50,19 @@ make ingest                # ingère les 3 sources dans la couche Bronze (S2)
 
 ## Commandes Make disponibles
 
-| Cible            | Effet                                                              |
-|------------------|--------------------------------------------------------------------|
-| `make up`        | Démarre tous les services en arrière-plan                          |
-| `make down`      | Arrête les services (volumes préservés)                            |
-| `make logs`      | Suit les logs de tous les services                                 |
-| `make ps`        | Affiche l'état des services                                        |
-| `make init`      | Initialise MinIO (bucket `lakehouse`) puis Superset (db + admin)   |
-| `make ingest`    | Lance le job Spark d'ingestion Bronze (3 sources)                  |
-| `make clean`     | Arrête tout et supprime les volumes nommés du projet               |
-| `make help`      | Liste les cibles disponibles                                       |
+| Cible                  | Effet                                                              |
+|------------------------|--------------------------------------------------------------------|
+| `make up`              | Démarre tous les services en arrière-plan                          |
+| `make down`            | Arrête les services (volumes préservés)                            |
+| `make logs`            | Suit les logs de tous les services                                 |
+| `make ps`              | Affiche l'état des services                                        |
+| `make init`            | Initialise MinIO (bucket `lakehouse`) puis Superset (db + admin)   |
+| `make ingest`          | Lance le job Spark d'ingestion Bronze (3 sources)                  |
+| `make validate-bronze` | Exécute le quality gate Bronze sur les données locales (rapports)  |
+| `make test-qg-corrupted` | Prouve que le QG Bronze bloque sur données corrompues            |
+| `make upload-reports`  | Upload les rapports locaux vers `s3a://lakehouse/quality_reports/` |
+| `make clean`           | Arrête tout et supprime les volumes nommés du projet               |
+| `make help`            | Liste les cibles disponibles                                       |
 
 ## Génération des données
 
@@ -73,64 +77,128 @@ python3 -m venv .venv
 ```
 
 Le paramètre `--scale` contrôle le facteur d'augmentation (`1` ≈ 430 Mo,
-`20` ≈ 8.5 Go). Les fichiers générés sont écrits dans `data/generated/`
+`20` ≈ 8,5 Go). Les fichiers générés sont écrits dans `data/generated/`
 (ignoré par Git).
+
+## Pipeline actuel (fin S4)
+
+```
+   [data/generated]
+         │
+         ▼
+  ingest_bronze    (spark/jobs/ingest_bronze.py)
+         │   s3a://lakehouse/bronze/source_{a,b,c}/
+         ▼
+   qg_bronze       (scripts/validate_bronze.py, suites bronze_source_*.json)
+         │   rapports JSON + HTML dans reports/ et MinIO
+         ▼
+ transform_silver  (spark/jobs/transform_silver.py)
+         │   s3a://lakehouse/silver/source_{a,b,c}/ (Parquet partitionné)
+         ▼
+   qg_silver       (scripts/validate_silver.py, suites silver_source_*.json)
+         │   FK product_id → source_c résolue dynamiquement
+         ▼
+  upload_qg_reports  (copie des rapports vers MinIO, même en cas d'échec)
+```
+
+Ce pipeline est orchestré par le DAG Airflow
+`airflow/dags/lakehouse_pipeline.py`. Gold, Superset et la table d'audit
+`audit_runs` ne sont pas encore branchés.
 
 ## Structure du dépôt
 
 ```
 .
 ├── docker-compose.yml         # Stack Docker (MinIO, Spark, Airflow, Postgres, Superset)
-├── Makefile                   # Cibles up/down/logs/ps/init/clean
+├── Makefile                   # Cibles up/down/init/ingest/validate-bronze/...
 ├── .env.example               # Variables d'environnement (template)
 ├── README.md                  # Ce fichier
 ├── airflow/
-│   ├── dags/                  # DAGs Airflow (à venir)
-│   └── plugins/
+│   └── dags/
+│       └── lakehouse_pipeline.py  # DAG Bronze + QG Bronze + Silver + QG Silver
 ├── spark/
-│   ├── jobs/                  # Jobs PySpark Bronze/Silver/Gold (à venir)
-│   └── conf/
-├── contracts/                 # Contrats de données YAML (à venir)
+│   └── jobs/
+│       ├── ingest_bronze.py        # Ingestion Bronze des 3 sources
+│       └── transform_silver.py     # Nettoyage et dédup vers Silver
+├── contracts/
+│   ├── source_{a,b,c}.yaml         # Contrats Bronze
+│   └── silver/
+│       └── source_{a,b,c}.yaml     # Contrats Silver (S4)
 ├── great_expectations/
-│   ├── expectations/          # Suites de tests (à venir)
+│   ├── great_expectations.yml
+│   ├── expectations/
+│   │   ├── bronze_source_{a,b,c}.json
+│   │   └── silver_source_{a,b,c}.json
 │   └── checkpoints/
+│       ├── bronze_checkpoint.yml
+│       └── silver_checkpoint.yml
 ├── scripts/
-│   ├── generate_data.py       # Génération des sources A/B/C à partir d'Olist
-│   ├── init_minio.sh          # Bootstrap du bucket lakehouse + préfixes
-│   ├── init_superset.sh       # Bootstrap Superset (db upgrade + admin + init)
+│   ├── generate_data.py            # Génération des sources A/B/C
+│   ├── init_minio.sh               # Bootstrap bucket lakehouse
+│   ├── init_superset.sh            # Bootstrap Superset
+│   ├── validate_bronze.py          # Moteur QG Bronze (pandas + rapports)
+│   ├── validate_silver.py          # QG Silver (lecture Parquet MinIO + FK)
+│   ├── test_qg_corrupted.py        # Test corruption Bronze
+│   ├── test_qg_silver_differential.py  # Preuve Bronze passe / Silver bloque
+│   ├── upload_reports_minio.py     # Upload des rapports vers MinIO
 │   └── requirements.txt
 ├── superset/
-│   └── dashboards/            # Exports JSON des dashboards (à venir)
-├── tests/                     # Tests Pytest (à venir)
+│   └── dashboards/                 # Exports à venir (S6)
 ├── data/
-│   ├── initial/               # CSV bruts Olist (versionnés)
-│   └── generated/             # Sortie de generate_data.py (gitignored)
+│   ├── initial/                    # CSV Olist (versionnés)
+│   └── generated/                  # Sortie de generate_data.py (gitignored)
+├── reports/                        # Rapports QG locaux (gitignored)
 └── docs/
     ├── cahier_des_charges/
     ├── documentation_technique/
-    └── plan_travail_operationnel/
+    ├── memoire_pi2/
+    ├── plan_travail_operationnel/
+    └── schemas_sources.md
 ```
 
 ## État d'avancement
 
-Le projet est en phase PI2 (avril - juin 2026). Le plan de travail détaillé
-semaine par semaine se trouve dans
+Projet en phase PI2 (avril - juin 2026). Plan détaillé :
 `docs/plan_travail_operationnel/plan_travail_operationnel_projet_tutore.pdf`.
 
-À ce jour, l'environnement Docker est fonctionnel (jalon J1) et le job
-d'ingestion Bronze (`spark/jobs/ingest_bronze.py`, S2) écrit les trois
-sources sur MinIO sous `s3a://lakehouse/bronze/source_{a,b,c}/` avec un
-partitionnement Hive (par jour pour A et B, par mois pour C). Les schémas
-des sources sont documentés dans [`docs/schemas_sources.md`](docs/schemas_sources.md).
-Les contrats de données, les quality gates, les couches Silver/Gold et les
-dashboards seront livrés au fil des semaines suivantes selon le planning
-du cahier des charges.
+**Livré à ce jour (S1 → S4)** :
+
+- **S1** : environnement Docker Compose fonctionnel (7 services), `.env.example`,
+  Makefile, scripts `init_minio.sh` et `init_superset.sh`.
+- **S2** : job `spark/jobs/ingest_bronze.py` écrit les trois sources sous
+  `s3a://lakehouse/bronze/source_{a,b,c}/` avec partitionnement par jour (A, B)
+  ou par mois (C), mode d'écriture idempotent
+  (`partitionOverwriteMode=dynamic`).
+- **S3** : contrats Bronze (`contracts/source_{a,b,c}.yaml`), suites
+  `bronze_source_*.json`, checkpoint Bronze, `validate_bronze.py` avec
+  sévérités critical/warning, rapports JSON + HTML intégrant le `run_id`
+  Airflow, upload vers MinIO.
+- **S4** : contrats Silver (`contracts/silver/source_{a,b,c}.yaml`),
+  `spark/jobs/transform_silver.py` (déduplication par clé métier, gestion
+  des nulls critiques, normalisation des types et des chaînes, écriture
+  Parquet partitionnée), suites `silver_source_*.json` avec intégrité
+  référentielle `product_id → source_c`, `silver_checkpoint.yml`,
+  `validate_silver.py`, DAG Airflow étendu
+  `ingest_bronze → qg_bronze → transform_silver → qg_silver → upload_qg_reports`,
+  et `test_qg_silver_differential.py` qui prouve qu'une transaction
+  orpheline passe Bronze mais est bloquée par le QG Silver.
+
+**Prochaines étapes** :
+
+- **S5** : couche Gold (`aggregate_gold.py`), QG Gold, table `audit_runs`
+  en PostgreSQL, extension du DAG.
+- **S6** : dashboards Superset (KPI métier et KPI qualité), export JSON
+  versionné.
+- **S7** : protocole expérimental (corruptions injectées, comparaison
+  baseline vs version gouvernée).
 
 ## Documentation
 
 - **Cahier des charges** : `docs/cahier_des_charges/`
 - **Documentation technique** : `docs/documentation_technique/`
+- **Mémoire PI2** : `docs/memoire_pi2/` (chapitre 4 en cours de rédaction)
 - **Plan de travail opérationnel** : `docs/plan_travail_operationnel/`
+- **Schémas des sources** : `docs/schemas_sources.md`
 
 ## Auteur
 
