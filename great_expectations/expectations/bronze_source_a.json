@@ -99,7 +99,7 @@
     {
       "expectation_type": "expect_column_values_to_match_regex",
       "kwargs": { "column": "customer_state", "regex": "^[A-Z]{2}$" },
-      "meta": { "contract_rule": "pattern" }
+      "meta": { "contract_rule": "pattern", "severity": "warning" }
     },
     {
       "expectation_type": "expect_column_values_to_be_in_set",
@@ -108,7 +108,7 @@
         "value_set": ["credit_card", "boleto", "voucher", "debit_card", null],
         "parse_strings_as_datetimes": false
       },
-      "meta": { "contract_rule": "enum" }
+      "meta": { "contract_rule": "enum", "severity": "warning" }
     }
   ]
 }

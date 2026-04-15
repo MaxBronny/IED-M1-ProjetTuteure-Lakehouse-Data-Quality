@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import sys
 from datetime import datetime
@@ -181,8 +182,17 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
     return True, f"type '{etype}' non gere (ignore)"
 
 
-def run_suite(df: pd.DataFrame, suite_path: Path) -> tuple[int, int, list[dict]]:
-    """Execute une suite d'expectations. Retourne (passed, failed, details)."""
+def _severity(exp: dict) -> str:
+    """Severite d'une expectation : 'critical' (bloquant) par defaut, ou 'warning'."""
+    sev = (exp.get("meta") or {}).get("severity", "critical")
+    return "warning" if sev == "warning" else "critical"
+
+
+def run_suite(df: pd.DataFrame, suite_path: Path) -> tuple[int, int, int, list[dict]]:
+    """Execute une suite d'expectations.
+
+    Retourne (passed, critical_failed, warning_failed, details).
+    """
     with suite_path.open() as f:
         suite = json.load(f)
 
@@ -191,24 +201,30 @@ def run_suite(df: pd.DataFrame, suite_path: Path) -> tuple[int, int, list[dict]]
     log.info("Suite '%s' : %d expectations", suite_name, len(expectations))
 
     passed = 0
-    failed = 0
+    critical_failed = 0
+    warning_failed = 0
     details: list[dict] = []
     for exp in expectations:
         ok, msg = evaluate_expectation(df, exp)
+        severity = _severity(exp)
         details.append({
             "expectation_type": exp["expectation_type"],
             "kwargs": exp.get("kwargs", {}),
+            "severity": severity,
             "success": ok,
             "message": msg,
         })
         if ok:
             passed += 1
             log.info("  [PASS] %s — %s", exp["expectation_type"], msg)
+        elif severity == "warning":
+            warning_failed += 1
+            log.warning("  [WARN] %s — %s", exp["expectation_type"], msg)
         else:
-            failed += 1
+            critical_failed += 1
             log.error("  [FAIL] %s — %s", exp["expectation_type"], msg)
 
-    return passed, failed, details
+    return passed, critical_failed, warning_failed, details
 
 
 # ---------------------------------------------------------------------------
@@ -218,19 +234,24 @@ def run_suite(df: pd.DataFrame, suite_path: Path) -> tuple[int, int, list[dict]]
 def generate_json_report(
     results: dict[str, dict],
     total_passed: int,
-    total_failed: int,
+    critical_failed: int,
+    warning_failed: int,
     report_dir: Path,
     run_ts: str,
+    run_id: str,
+    file_tag: str,
 ) -> Path:
     """Genere un rapport JSON structure dans report_dir."""
     report = {
+        "run_id": run_id,
         "run_timestamp": run_ts,
-        "overall_success": total_failed == 0,
+        "overall_success": critical_failed == 0,
         "total_passed": total_passed,
-        "total_failed": total_failed,
+        "critical_failed": critical_failed,
+        "warning_failed": warning_failed,
         "sources": results,
     }
-    path = report_dir / f"bronze_report_{run_ts}.json"
+    path = report_dir / f"bronze_report_{file_tag}.json"
     with path.open("w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False, default=str)
     log.info("Rapport JSON : %s", path)
@@ -240,23 +261,36 @@ def generate_json_report(
 def generate_html_report(
     results: dict[str, dict],
     total_passed: int,
-    total_failed: int,
+    critical_failed: int,
+    warning_failed: int,
     report_dir: Path,
     run_ts: str,
+    run_id: str,
+    file_tag: str,
 ) -> Path:
     """Genere un rapport HTML lisible dans report_dir."""
-    status = "PASS" if total_failed == 0 else "FAIL"
-    status_color = "#2e7d32" if total_failed == 0 else "#c62828"
+    status = "PASS" if critical_failed == 0 else "FAIL"
+    status_color = "#2e7d32" if critical_failed == 0 else "#c62828"
+    total = total_passed + critical_failed + warning_failed
 
     rows = []
     for source_name, info in results.items():
         for exp in info.get("details", []):
-            icon = "&#x2705;" if exp["success"] else "&#x274C;"
+            if exp["success"]:
+                icon = "&#x2705;"
+                label = "PASS"
+            elif exp.get("severity") == "warning":
+                icon = "&#x26A0;&#xFE0F;"
+                label = "WARN"
+            else:
+                icon = "&#x274C;"
+                label = "FAIL"
             rows.append(
                 f"<tr>"
                 f"<td>{source_name}</td>"
                 f"<td>{exp['expectation_type']}</td>"
-                f"<td>{icon}</td>"
+                f"<td>{exp.get('severity', 'critical')}</td>"
+                f"<td>{icon} {label}</td>"
                 f"<td>{exp['message']}</td>"
                 f"</tr>"
             )
@@ -266,7 +300,7 @@ def generate_html_report(
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Rapport Quality Gate Bronze — {run_ts}</title>
+<title>Rapport Quality Gate Bronze — {run_id}</title>
 <style>
   body {{ font-family: sans-serif; margin: 2em; }}
   h1 {{ color: {status_color}; }}
@@ -279,13 +313,15 @@ def generate_html_report(
 <body>
 <h1>Quality Gate Bronze — {status}</h1>
 <p class="summary">
+  Run ID : <strong>{run_id}</strong><br>
   Execution : <strong>{run_ts}</strong><br>
   Resultat : <strong>{total_passed}</strong> pass,
-  <strong>{total_failed}</strong> fail
-  sur <strong>{total_passed + total_failed}</strong> expectations.
+  <strong>{critical_failed}</strong> critical fail,
+  <strong>{warning_failed}</strong> warning
+  sur <strong>{total}</strong> expectations.
 </p>
 <table>
-<thead><tr><th>Source</th><th>Expectation</th><th>Resultat</th><th>Detail</th></tr></thead>
+<thead><tr><th>Source</th><th>Expectation</th><th>Severite</th><th>Resultat</th><th>Detail</th></tr></thead>
 <tbody>
 {"".join(rows)}
 </tbody>
@@ -293,7 +329,7 @@ def generate_html_report(
 </body>
 </html>"""
 
-    path = report_dir / f"bronze_report_{run_ts}.html"
+    path = report_dir / f"bronze_report_{file_tag}.html"
     with path.open("w", encoding="utf-8") as f:
         f.write(html)
     log.info("Rapport HTML : %s", path)
@@ -320,7 +356,22 @@ def main() -> int:
         "--report-dir", type=Path, default=None,
         help="Repertoire de sortie pour les rapports JSON et HTML.",
     )
+    parser.add_argument(
+        "--run-id", default=None,
+        help=(
+            "Identifiant d'execution integre au nom des rapports. "
+            "Typiquement le run_id Airflow ({{ run_id }}). Si absent, "
+            "repli sur AIRFLOW_RUN_ID puis sur un timestamp local."
+        ),
+    )
     args = parser.parse_args()
+
+    run_ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_id = args.run_id or os.environ.get("AIRFLOW_RUN_ID") or run_ts
+    # Assainit le run_id pour qu'il soit utilisable dans un nom de fichier
+    # (les run_id Airflow contiennent des ':' et '+').
+    file_tag = re.sub(r"[^A-Za-z0-9._-]+", "_", run_id).strip("_") or run_ts
+    log.info("Run ID : %s (tag fichier : %s)", run_id, file_tag)
 
     expectations_dir = args.ge_dir / "expectations"
 
@@ -340,7 +391,8 @@ def main() -> int:
     }
 
     total_passed = 0
-    total_failed = 0
+    total_critical_failed = 0
+    total_warning_failed = 0
     all_results: dict[str, dict] = {}
 
     for name, cfg in sources.items():
@@ -350,13 +402,14 @@ def main() -> int:
 
         if not cfg["suite"].exists():
             log.error("Suite absente : %s", cfg["suite"])
-            total_failed += 1
+            total_critical_failed += 1
             all_results[name] = {
                 "status": "error",
                 "error": f"suite absente : {cfg['suite']}",
                 "rows": 0,
                 "passed": 0,
-                "failed": 1,
+                "critical_failed": 1,
+                "warning_failed": 0,
                 "details": [],
             }
             continue
@@ -366,51 +419,64 @@ def main() -> int:
             log.info("  %d lignes chargees", len(df))
         except FileNotFoundError as exc:
             log.error("  Donnees manquantes : %s", exc)
-            total_failed += 1
+            total_critical_failed += 1
             all_results[name] = {
                 "status": "error",
                 "error": str(exc),
                 "rows": 0,
                 "passed": 0,
-                "failed": 1,
+                "critical_failed": 1,
+                "warning_failed": 0,
                 "details": [],
             }
             continue
 
-        p, f, details = run_suite(df, cfg["suite"])
+        p, cf, wf, details = run_suite(df, cfg["suite"])
         total_passed += p
-        total_failed += f
+        total_critical_failed += cf
+        total_warning_failed += wf
         all_results[name] = {
-            "status": "pass" if f == 0 else "fail",
+            "status": "pass" if cf == 0 else "fail",
             "rows": len(df),
             "passed": p,
-            "failed": f,
+            "critical_failed": cf,
+            "warning_failed": wf,
             "details": details,
         }
 
+    total = total_passed + total_critical_failed + total_warning_failed
     log.info("=" * 60)
     log.info(
-        "RESULTAT FINAL : %d/%d expectations passees",
-        total_passed,
-        total_passed + total_failed,
+        "RESULTAT FINAL : %d pass, %d critical fail, %d warning sur %d expectations",
+        total_passed, total_critical_failed, total_warning_failed, total,
     )
 
     # --- Generation des rapports ----------------------------------------
     if args.report_dir is not None:
         args.report_dir.mkdir(parents=True, exist_ok=True)
-        run_ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         generate_json_report(
-            all_results, total_passed, total_failed, args.report_dir, run_ts,
+            all_results, total_passed, total_critical_failed,
+            total_warning_failed, args.report_dir, run_ts, run_id, file_tag,
         )
         generate_html_report(
-            all_results, total_passed, total_failed, args.report_dir, run_ts,
+            all_results, total_passed, total_critical_failed,
+            total_warning_failed, args.report_dir, run_ts, run_id, file_tag,
         )
 
-    if total_failed > 0:
-        log.error("%d expectations en echec.", total_failed)
+    if total_critical_failed > 0:
+        log.error(
+            "%d expectations critiques en echec (bloquant).",
+            total_critical_failed,
+        )
         return 1
 
-    log.info("Toutes les expectations passent.")
+    if total_warning_failed > 0:
+        log.warning(
+            "%d avertissements (non bloquants) : quality gate OK.",
+            total_warning_failed,
+        )
+    else:
+        log.info("Toutes les expectations passent.")
     return 0
 
 

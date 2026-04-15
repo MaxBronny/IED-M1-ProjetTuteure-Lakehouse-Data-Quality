@@ -46,11 +46,15 @@ SPARK_SUBMIT_CMD = (
 )
 
 #: Commande de validation Bronze (genere les rapports dans /opt/reports/).
+#: Le ``run_id`` Airflow est injecte via la variable ``AIRFLOW_RUN_ID``
+#: et transmis explicitement au script pour que les rapports JSON/HTML
+#: soient nommes ``bronze_report_<run_id>.{json,html}``.
 VALIDATE_BRONZE_CMD = (
     "python /opt/scripts/validate_bronze.py"
     " --data-dir /opt/data/generated"
     " --ge-dir /opt/great_expectations"
     " --report-dir /opt/reports"
+    ' --run-id "$AIRFLOW_RUN_ID"'
 )
 
 #: Upload des rapports vers s3a://lakehouse/quality_reports/bronze/.
@@ -92,6 +96,8 @@ with DAG(
     qg_bronze = BashOperator(
         task_id="qg_bronze",
         bash_command=VALIDATE_BRONZE_CMD,
+        env={"AIRFLOW_RUN_ID": "{{ run_id }}"},
+        append_env=True,
     )
 
     upload_qg_reports = BashOperator(

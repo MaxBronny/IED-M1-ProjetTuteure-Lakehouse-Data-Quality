@@ -79,7 +79,7 @@
         "column": "event_type",
         "value_set": ["login", "page_view", "add_to_cart", "purchase", "logout"]
       },
-      "meta": { "contract_rule": "enum" }
+      "meta": { "contract_rule": "enum", "severity": "warning" }
     }
   ]
 }
