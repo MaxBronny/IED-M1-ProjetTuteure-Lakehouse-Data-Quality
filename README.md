@@ -70,6 +70,29 @@ make validate-bronze       # exécute le quality gate Bronze (rapports dans repo
 > Le fichier `.env` n'est jamais versionné (cf. `.gitignore`). Modifier les
 > mots de passe par défaut avant toute exposition réseau.
 
+Pour déclencher le **pipeline complet bout-en-bout** (Bronze → QG → Silver
+→ QG → Gold + audit PostgreSQL), soit depuis l'UI Airflow
+(`http://localhost:8082`, DAG `lakehouse_pipeline`, bouton « Trigger DAG »),
+soit en ligne de commande :
+
+```bash
+docker exec lakehouse_airflow_scheduler airflow dags trigger \
+    --run-id "e2e_$(date -u +%Y%m%d_%H%M%S)" lakehouse_pipeline
+```
+
+Suivi de l'exécution :
+
+```bash
+# État de chaque tâche
+docker exec lakehouse_airflow_scheduler \
+    airflow tasks states-for-dag-run lakehouse_pipeline <RUN_ID>
+
+# Dernière ligne audit_runs
+docker exec -e PGPASSWORD=airflow lakehouse_postgres \
+    psql -U airflow -d airflow \
+    -c "SELECT run_id, status, bronze_rows, silver_rows, gold_rows FROM audit_runs ORDER BY started_at DESC LIMIT 1;"
+```
+
 ## Commandes Make disponibles
 
 | Cible                  | Effet                                                              |
@@ -105,30 +128,52 @@ Le paramètre `--scale` contrôle le facteur d'augmentation (`1` ≈ 430 Mo,
 `20` ≈ 8,5 Go). Les fichiers générés sont écrits dans `data/generated/`
 (ignoré par Git).
 
-## Pipeline actuel (fin S4)
+## Pipeline actuel (fin S5)
 
 ```
-   [data/generated]
-         │
-         ▼
-  ingest_bronze    (spark/jobs/ingest_bronze.py)
-         │   s3a://lakehouse/bronze/source_{a,b,c}/
-         ▼
-   qg_bronze       (scripts/validate_bronze.py, suites bronze_source_*.json)
-         │   rapports JSON + HTML dans reports/ et MinIO
-         ▼
- transform_silver  (spark/jobs/transform_silver.py)
-         │   s3a://lakehouse/silver/source_{a,b,c}/ (Parquet partitionné)
-         ▼
-   qg_silver       (scripts/validate_silver.py, suites silver_source_*.json)
-         │   FK product_id → source_c résolue dynamiquement
-         ▼
-  upload_qg_reports  (copie des rapports vers MinIO, même en cas d'échec)
+                    [data/generated]
+                           │
+                           ▼
+   init_audit_runs  (DDL idempotente audit_runs en PostgreSQL)
+                           │
+                           ▼
+   register_run_start      (run_id, commit_hash, status='running')
+                           │
+                           ▼
+   ingest_bronze           (spark/jobs/ingest_bronze.py)
+                           │   s3a://lakehouse/bronze/source_{a,b,c}/
+                           ▼
+   qg_bronze               (scripts/validate_bronze.py, suites bronze_source_*.json)
+                           │   rapports JSON + HTML dans reports/
+                           ▼
+   transform_silver        (spark/jobs/transform_silver.py)
+                           │   s3a://lakehouse/silver/source_{a,b,c}/ (Parquet partitionné)
+                           ▼
+   qg_silver               (scripts/validate_silver.py, suites silver_source_*.json)
+                           │   FK product_id → source_c résolue dynamiquement
+                           ▼
+   aggregate_gold          (spark/jobs/aggregate_gold.py)
+                           │   s3a://lakehouse/gold/{dim_produit,dim_client,
+                           │                          fact_transactions,fact_evenements}/
+                           ▼
+          ┌────────────────┴────────────────┐
+          ▼                                 ▼
+ upload_qg_reports                    register_run_end
+ (rapports vers MinIO,                (UPSERT audit_runs : status final,
+  trigger_rule=all_done)               volumes Bronze/Silver/Gold, details JSONB,
+                                       trigger_rule=all_done)
 ```
 
 Ce pipeline est orchestré par le DAG Airflow
-`airflow/dags/lakehouse_pipeline.py`. Gold, Superset et la table d'audit
-`audit_runs` ne sont pas encore branchés.
+`airflow/dags/lakehouse_pipeline.py` (9 tâches). La table PostgreSQL
+`audit_runs` trace chaque exécution (`run_id`, `commit_hash`, statut,
+volumes par couche, détails JSONB) — une ligne est garantie même en cas
+d'échec d'une étape grâce à l'UPSERT de `register_run_end` (sémantique
+vérifiée par `make test-audit-runs-failure`).
+
+Les KPI métier produits en Gold sont figés et documentés dans
+[`docs/kpis_gold.md`](docs/kpis_gold.md). Superset est démarré mais les
+dashboards sont prévus en S6.
 
 ## Structure du dépôt
 
@@ -140,11 +185,12 @@ Ce pipeline est orchestré par le DAG Airflow
 ├── README.md                  # Ce fichier
 ├── airflow/
 │   └── dags/
-│       └── lakehouse_pipeline.py  # DAG Bronze + QG Bronze + Silver + QG Silver
+│       └── lakehouse_pipeline.py  # DAG 9 tâches : Bronze → QG → Silver → QG → Gold + audit_runs
 ├── spark/
 │   └── jobs/
 │       ├── ingest_bronze.py        # Ingestion Bronze des 3 sources
-│       └── transform_silver.py     # Nettoyage et dédup vers Silver
+│       ├── transform_silver.py     # Nettoyage et dédup vers Silver
+│       └── aggregate_gold.py       # 4 tables métier Gold (S5)
 ├── contracts/
 │   ├── source_{a,b,c}.yaml         # Contrats Bronze
 │   └── silver/
@@ -158,14 +204,15 @@ Ce pipeline est orchestré par le DAG Airflow
 │       ├── bronze_checkpoint.yml
 │       └── silver_checkpoint.yml
 ├── scripts/
-│   ├── generate_data.py            # Génération des sources A/B/C
-│   ├── init_minio.sh               # Bootstrap bucket lakehouse
-│   ├── init_superset.sh            # Bootstrap Superset
-│   ├── validate_bronze.py          # Moteur QG Bronze (pandas + rapports)
-│   ├── validate_silver.py          # QG Silver (lecture Parquet MinIO + FK)
-│   ├── test_qg_corrupted.py        # Test corruption Bronze
-│   ├── test_qg_silver_differential.py  # Preuve Bronze passe / Silver bloque
-│   ├── upload_reports_minio.py     # Upload des rapports vers MinIO
+│   ├── generate_data.py               # Génération des sources A/B/C
+│   ├── init_minio.sh                  # Bootstrap bucket lakehouse
+│   ├── init_superset.sh               # Bootstrap Superset
+│   ├── validate_bronze.py             # Moteur QG Bronze (pandas + rapports)
+│   ├── validate_silver.py             # QG Silver (lecture Parquet MinIO + FK)
+│   ├── test_qg_corrupted.py           # Test corruption Bronze
+│   ├── test_qg_silver_differential.py # Preuve Bronze passe / Silver bloque
+│   ├── test_audit_runs_failure.py     # Preuve audit_runs écrite même sur échec (S5)
+│   ├── upload_reports_minio.py        # Upload des rapports vers MinIO
 │   └── requirements.txt
 ├── superset/
 │   └── dashboards/                 # Exports à venir (S6)
@@ -176,46 +223,62 @@ Ce pipeline est orchestré par le DAG Airflow
 └── docs/
     ├── cahier_des_charges/
     ├── documentation_technique/
-    ├── memoire_pi2/
-    ├── plan_travail_operationnel/
-    └── schemas_sources.md
+    ├── memoire_pi2/                   # (gitignored)
+    ├── plan_travail_operationnel/     # (gitignored)
+    ├── schemas_sources.md
+    ├── kpis_gold.md                   # KPI métier Gold figés (S5)
+    ├── etat_avancement_S1_S5.md       # Audit d'avancement strict
+    ├── etat_avancement_S1_S5_guide.md # Audit + guide pédagogique
+    └── bilan_session_*.md             # Bilans hebdomadaires de reprise
 ```
 
 ## État d'avancement
 
-Projet en phase PI2 (avril - juin 2026). Plan détaillé :
+Projet en phase PI2 (avril - juin 2026). Plan détaillé (hors dépôt) :
 `docs/plan_travail_operationnel/plan_travail_operationnel_projet_tutore.pdf`.
+Audit d'avancement S1 → S5 consolidé :
+[`docs/etat_avancement_S1_S5_guide.md`](docs/etat_avancement_S1_S5_guide.md).
 
-**Livré à ce jour (S1 → S4)** :
+**Livré à ce jour (S1 → S5)** :
 
-- **S1** : environnement Docker Compose fonctionnel (7 services), `.env.example`,
-  Makefile, scripts `init_minio.sh` et `init_superset.sh`.
+- **S1** : environnement Docker Compose fonctionnel (7 services),
+  `.env.example`, Makefile, scripts `init_minio.sh` et `init_superset.sh`.
 - **S2** : job `spark/jobs/ingest_bronze.py` écrit les trois sources sous
-  `s3a://lakehouse/bronze/source_{a,b,c}/` avec partitionnement par jour (A, B)
-  ou par mois (C), mode d'écriture idempotent
+  `s3a://lakehouse/bronze/source_{a,b,c}/` avec partitionnement par jour
+  (A, B) ou par mois (C), mode d'écriture idempotent
   (`partitionOverwriteMode=dynamic`).
 - **S3** : contrats Bronze (`contracts/source_{a,b,c}.yaml`), suites
   `bronze_source_*.json`, checkpoint Bronze, `validate_bronze.py` avec
   sévérités critical/warning, rapports JSON + HTML intégrant le `run_id`
-  Airflow, upload vers MinIO.
+  Airflow, upload vers MinIO. Jalon **J2** atteint.
 - **S4** : contrats Silver (`contracts/silver/source_{a,b,c}.yaml`),
   `spark/jobs/transform_silver.py` (déduplication par clé métier, gestion
   des nulls critiques, normalisation des types et des chaînes, écriture
   Parquet partitionnée), suites `silver_source_*.json` avec intégrité
   référentielle `product_id → source_c`, `silver_checkpoint.yml`,
-  `validate_silver.py`, DAG Airflow étendu
-  `ingest_bronze → qg_bronze → transform_silver → qg_silver → upload_qg_reports`,
-  et `test_qg_silver_differential.py` qui prouve qu'une transaction
-  orpheline passe Bronze mais est bloquée par le QG Silver.
+  `validate_silver.py`, DAG Airflow étendu jusqu'à `qg_silver`, et
+  `test_qg_silver_differential.py` qui prouve qu'une transaction orpheline
+  passe Bronze mais est bloquée par le QG Silver.
+- **S5** : couche Gold (`spark/jobs/aggregate_gold.py`) produisant 4 tables
+  métier (`dim_produit`, `dim_client`, `fact_transactions`,
+  `fact_evenements`) avec KPI figés dans
+  [`docs/kpis_gold.md`](docs/kpis_gold.md). DAG Airflow complet 9 tâches
+  bout-en-bout. Table PostgreSQL `audit_runs` (`run_id`, `commit_hash`,
+  volumes par couche, statut, `details` JSONB) alimentée par UPSERT dans
+  `register_run_end` + DDL de filet de sécurité : une ligne existe même
+  en cas d'échec d'une étape, sémantique vérifiée par
+  `make test-audit-runs-failure`. Run e2e réel sur 31 M lignes Bronze
+  → 2,35 M lignes Gold (`e2e_20260417_183142`, status `success`).
+  Jalon **J3** atteint.
 
-**Prochaines étapes** :
+**Prochaines étapes (hors S1 → S5)** :
 
-- **S5** : couche Gold (`aggregate_gold.py`), QG Gold, table `audit_runs`
-  en PostgreSQL, extension du DAG.
-- **S6** : dashboards Superset (KPI métier et KPI qualité), export JSON
-  versionné.
-- **S7** : protocole expérimental (corruptions injectées, comparaison
-  baseline vs version gouvernée).
+- **S6** : dashboards Superset (KPI métier et KPI qualité) branchés sur
+  Gold, export JSON versionné sous `superset/dashboards/`, test
+  d'intégration bout-en-bout.
+- **S7** : protocole expérimental (corruptions injectées via
+  `scripts/inject_corruptions.py`, comparaison baseline sans QG vs
+  pipeline gouverné, collecte des métriques de détection).
 
 ## Documentation
 
