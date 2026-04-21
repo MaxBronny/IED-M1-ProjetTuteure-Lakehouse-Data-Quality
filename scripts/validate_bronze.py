@@ -69,18 +69,39 @@ def load_source_a(data_dir: Path) -> pd.DataFrame:
 
 
 def load_source_b(data_dir: Path) -> pd.DataFrame:
-    """Charge tous les JSONL de source_b en un seul DataFrame."""
+    """Charge tous les JSONL de source_b en un seul DataFrame.
+
+    Strategie memoire : on utilise ``pyarrow.json.read_json`` fichier
+    par fichier plutot que ``pd.read_json``. Le parser natif C++
+    d'Arrow et la representation colonnaire reduisent d'un ordre de
+    grandeur la memoire consommee face a une liste Python de dicts
+    (la version originelle explosait la RAM au-dela de 10 Go sur
+    l'integralite du dataset). On concatene ensuite les tables Arrow
+    et on ne convertit en pandas qu'a la toute fin, juste pour
+    l'evaluation des expectations.
+
+    Le contrat Bronze exige que la colonne ``metadata`` reste
+    presente (cf. suite ``bronze_source_b.json``), on ne l'aplatit
+    donc pas ici : c'est la responsabilite du job Silver.
+    """
     src = data_dir / "source_b"
     files = sorted(src.glob("events_*.jsonl"))
     if not files:
         raise FileNotFoundError(f"Aucun JSONL dans {src}")
     log.info("[source_b] Chargement de %d fichiers JSONL", len(files))
-    records = []
+
+    import pyarrow as pa  # type: ignore
+    from pyarrow import json as pa_json  # type: ignore
+
+    tables: list[pa.Table] = []
     for f in files:
-        with f.open(encoding="utf-8") as fh:
-            for line in fh:
-                records.append(json.loads(line))
-    return pd.DataFrame(records)
+        tables.append(pa_json.read_json(f))
+    table = pa.concat_tables(tables, promote_options="default")
+    # On laisse to_pandas choisir les dtypes par defaut : les
+    # expectations ulterieures utilisent des operations pandas
+    # classiques (regex, isin) qui restent les plus sures sur des
+    # types numpy/object standard.
+    return table.to_pandas()
 
 
 def load_source_c(data_dir: Path) -> pd.DataFrame:
