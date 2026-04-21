@@ -126,6 +126,11 @@ services:
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
     ports:
       - "8082:8080"
     volumes:
@@ -136,6 +141,7 @@ services:
       - ./data:/opt/data:ro
       - ./great_expectations:/opt/great_expectations:ro
       - ./reports:/opt/reports
+      - ./.git:/opt/airflow/git:ro
     command: webserver
     networks:
       - lakehouse_net
@@ -163,6 +169,11 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./airflow/plugins:/opt/airflow/plugins
@@ -171,7 +182,11 @@ services:
       - ./data:/opt/data:ro
       - ./great_expectations:/opt/great_expectations:ro
       - ./reports:/opt/reports
+      - ./.git:/opt/airflow/git:ro
       - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-128}"
+    mem_limit: 16g
     command: scheduler
     networks:
       - lakehouse_net
@@ -192,6 +207,7 @@ services:
     volumes:
       - ./spark/jobs:/opt/spark-jobs
       - ./data:/opt/data
+      - ./reports:/opt/reports
     command:
       - /opt/spark/bin/spark-class
       - org.apache.spark.deploy.master.Master

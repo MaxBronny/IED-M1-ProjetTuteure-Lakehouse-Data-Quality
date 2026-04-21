@@ -54,6 +54,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -476,12 +477,20 @@ def _process_source(
 # Trace des volumes
 # ---------------------------------------------------------------------------
 
-def _write_volume_report(report_dir: str, all_stats: dict, run_tag: str) -> None:
-    """Ecrit un recap JSON des volumes Bronze -> Silver."""
+def _write_volume_report(
+    report_dir: str, all_stats: dict, run_tag: str, file_tag: str
+) -> None:
+    """Ecrit un recap JSON des volumes Bronze -> Silver.
+
+    ``run_tag`` est l'horodatage interne du job ; ``file_tag`` est un
+    identifiant stable (run_id Airflow assaini si fourni, sinon run_tag)
+    utilise dans le nom de fichier pour tracer un rapport a une
+    execution precise.
+    """
     out = Path(report_dir)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"silver_counts_{run_tag}.json"
-    payload = {"run_tag": run_tag, "sources": all_stats}
+    path = out / f"silver_counts_{file_tag}.json"
+    payload = {"run_tag": run_tag, "file_tag": file_tag, "sources": all_stats}
     with path.open("w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False, default=str)
     log.info("Recap volumes : %s", path)
@@ -506,6 +515,11 @@ def main() -> int:
         "--date", default=None,
         help="Date YYYY-MM-DD a traiter (filtre de partition). Defaut : toutes.",
     )
+    parser.add_argument(
+        "--run-id", default=None,
+        help="Identifiant logique de run (typiquement Airflow run_id). "
+             "Utilise pour nommer le rapport JSON de volumes.",
+    )
     args = parser.parse_args()
 
     cfg = _read_env()
@@ -518,6 +532,9 @@ def main() -> int:
     spark.sparkContext.setLogLevel("WARN")
 
     run_tag = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_id = args.run_id or os.environ.get("AIRFLOW_RUN_ID") or run_tag
+    file_tag = re.sub(r"[^A-Za-z0-9._-]+", "_", run_id).strip("_") or run_tag
+    log.info("Run ID : %s", run_id)
     all_stats: dict[str, dict] = {}
 
     try:
@@ -536,7 +553,7 @@ def main() -> int:
         log.info("  %s : %s", name, stats)
 
     if cfg["report_dir"]:
-        _write_volume_report(cfg["report_dir"], all_stats, run_tag)
+        _write_volume_report(cfg["report_dir"], all_stats, run_tag, file_tag)
 
     # Code retour : 0 si au moins une source ecrite, 2 sinon.
     return 0 if ok > 0 else 2
