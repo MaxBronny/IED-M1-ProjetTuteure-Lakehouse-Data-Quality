@@ -82,12 +82,36 @@ def _minio_client(endpoint: str):
     )
 
 
+_PARTITION_PATTERN = re.compile(r"(year|month|day)=(\d+)")
+
+
+def _parse_partition_columns(object_name: str) -> dict[str, int]:
+    """Extrait les colonnes de partitionnement encodees dans le chemin.
+
+    Spark ecrit Silver avec ``partitionBy(year, month[, day])``. Les
+    valeurs sont encodees dans le chemin (ex. ``year=2023/month=10/
+    day=15/``) et ne sont PAS incluses dans le Parquet lui-meme. Lors
+    d'une lecture via ``pd.read_parquet(BytesIO)``, ces colonnes sont
+    donc absentes et les expectations Silver qui les attendent
+    echouent. On les reconstruit ici.
+    """
+    return {
+        name: int(value)
+        for name, value in _PARTITION_PATTERN.findall(object_name)
+    }
+
+
 def load_silver_source(
     client, bucket: str, prefix: str, source_name: str
 ) -> pd.DataFrame:
     """Telecharge tous les Parquet sous bucket/prefix et concatene en un DF.
 
-    Le prefixe est typiquement ``silver/<source>/``.
+    Le prefixe est typiquement ``silver/<source>/``. Les colonnes de
+    partitionnement (year/month/day) encodees dans le chemin des
+    fichiers sont reinjectees dans chaque sous-DataFrame avant
+    concatenation, pour coller au contrat Silver declare dans
+    ``contracts/silver/*.yaml`` et aux suites d'expectations
+    associees.
     """
     objects = list(client.list_objects(bucket, prefix=prefix, recursive=True))
     parquet_objs = [o for o in objects if o.object_name.endswith(".parquet")]
@@ -106,7 +130,13 @@ def load_silver_source(
         finally:
             resp.close()
             resp.release_conn()
-        dfs.append(pd.read_parquet(io.BytesIO(data)))
+        df = pd.read_parquet(io.BytesIO(data))
+        for col, value in _parse_partition_columns(obj.object_name).items():
+            # Ne pas ecraser une colonne deja presente dans le Parquet
+            # (cas defensif, les partitions ne devraient pas collisionner).
+            if col not in df.columns:
+                df[col] = value
+        dfs.append(df)
     return pd.concat(dfs, ignore_index=True)
 
 
