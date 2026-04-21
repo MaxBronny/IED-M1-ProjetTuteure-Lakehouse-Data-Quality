@@ -23,7 +23,29 @@ données et tests de qualité « as code » capables de bloquer le pipeline
 - Docker Engine 24+ et Docker Compose v2
 - `make`, `curl`, `git`
 - ~10 Go d'espace disque libre (images Docker + volumes)
-- 8 Go de RAM minimum
+- 8 Go de RAM minimum pour un run `--scale 1`
+- 16 Go de RAM recommandés si le dataset complet est généré (la source B
+  JSONL pèse ~8 Go et dépasse 4 Go en pandas lors de la validation Bronze)
+
+### Prérequis d'environnement avancés
+
+Ces points ne sont pas bloquants pour démarrer la stack, mais deviennent
+nécessaires dès qu'on exécute le DAG Airflow complet (Bronze → Silver → Gold +
+audit PostgreSQL).
+
+- **`DOCKER_GID`** (dans `.env`). Le scheduler Airflow accède au socket
+  Docker (`/var/run/docker.sock`) pour lancer `spark-submit` sur le
+  conteneur `spark-master`. La valeur par défaut `128` convient à Ubuntu ;
+  sur d'autres hôtes, récupérer le GID réel via
+  `stat -c '%g' /var/run/docker.sock` et l'adapter dans `.env`.
+- **Dossier `reports/`**. Le scheduler Airflow tourne en UID 50000 et doit
+  pouvoir écrire les rapports qualité dans le bind-mount `./reports`.
+  Si le dossier est créé par un autre utilisateur, ajuster les permissions
+  (par exemple `chmod 0777 reports/`) avant le premier déclenchement du
+  DAG. Les cibles `make validate-*` créent ce dossier si absent.
+- **Mémoire du conteneur scheduler**. Le `docker-compose.yml` fixe
+  `mem_limit: 16g` sur le scheduler. À baisser sur une machine plus
+  modeste (8 Go par exemple) en acceptant un run `--scale` plus petit.
 
 ## Démarrage en une commande
 
@@ -59,7 +81,10 @@ make validate-bronze       # exécute le quality gate Bronze (rapports dans repo
 | `make init`            | Initialise MinIO (bucket `lakehouse`) puis Superset (db + admin)   |
 | `make ingest`          | Lance le job Spark d'ingestion Bronze (3 sources)                  |
 | `make validate-bronze` | Exécute le quality gate Bronze sur les données locales (rapports)  |
+| `make validate-silver` | Exécute le quality gate Silver (lit les Parquet Silver depuis MinIO) |
 | `make test-qg-corrupted` | Prouve que le QG Bronze bloque sur données corrompues            |
+| `make test-qg-silver-differential` | Prouve in-memory qu'une FK orpheline passe Bronze mais est bloquée par Silver |
+| `make test-audit-runs-failure` | Vérifie qu'`audit_runs` reçoit bien une ligne même si une étape échoue (stack active requise) |
 | `make upload-reports`  | Upload les rapports locaux vers `s3a://lakehouse/quality_reports/` |
 | `make clean`           | Arrête tout et supprime les volumes nommés du projet               |
 | `make help`            | Liste les cibles disponibles                                       |
@@ -199,6 +224,8 @@ Projet en phase PI2 (avril - juin 2026). Plan détaillé :
 - **Mémoire PI2** : `docs/memoire_pi2/` (chapitre 4 en cours de rédaction)
 - **Plan de travail opérationnel** : `docs/plan_travail_operationnel/`
 - **Schémas des sources** : `docs/schemas_sources.md`
+- **KPI de la couche Gold** : `docs/kpis_gold.md` (tables métier, grain,
+  jointures employées, liste figée des KPI à mesurer en S7)
 
 ## Auteur
 
