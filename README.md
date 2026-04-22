@@ -140,11 +140,9 @@ Les KPI métier produits en Gold sont figés et documentés dans
 ## État d'avancement
 
 Le projet est suivi hebdomadairement dans le plan de travail
-opérationnel (`docs/plan_travail_operationnel/`), avec un audit factuel
-S1 à S5 consolidé dans
-[`docs/etat_avancement_S1_S5_guide.md`](docs/etat_avancement_S1_S5_guide.md).
-À la fin de la S6, les semaines S1 à S6 sont livrées, les semaines S7
-à S10 sont en attente.
+opérationnel (`docs/plan_travail_operationnel/`). À la fin de la S6,
+les semaines S1 à S6 sont livrées, les semaines S7 à S10 sont en
+attente.
 
 ### S1 à S5 (livré, jalons J1-J2-J3 atteints)
 
@@ -502,11 +500,7 @@ cassé le jour de la soutenance.
     ├── documentation_technique/
     ├── memoire_pi2/                       # Mémoire PI2 en cours de rédaction
     ├── plan_travail_operationnel/         # Plan opérationnel semaine par semaine
-    ├── schemas_sources.md
-    ├── kpis_gold.md                       # KPI métier Gold figés (S5)
-    ├── etat_avancement_S1_S5.md           # Audit strict
-    ├── etat_avancement_S1_S5_guide.md     # Audit + guide pédagogique
-    └── bilan_session_*.md                 # Bilans hebdomadaires de reprise
+    └── kpis_gold.md                       # KPI métier Gold figés (S5)
 ```
 
 ## Limites actuelles et suite prévue
@@ -559,11 +553,8 @@ consolidation du mémoire en S9, soutenance en S10.
   rédaction).
 - **Plan de travail opérationnel** :
   `docs/plan_travail_operationnel/` (PDF + `.tex`).
-- **Schémas des sources** : `docs/schemas_sources.md`.
 - **KPI de la couche Gold** : `docs/kpis_gold.md` (tables métier,
   grain, jointures, KPI à mesurer en S7).
-- **Audit d'avancement S1 à S5** :
-  [`docs/etat_avancement_S1_S5_guide.md`](docs/etat_avancement_S1_S5_guide.md).
 - **Dashboards Superset (export/réimport)** :
   [`superset/dashboards/README.md`](superset/dashboards/README.md).
 
