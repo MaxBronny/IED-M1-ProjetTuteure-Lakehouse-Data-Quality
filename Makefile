@@ -5,7 +5,7 @@
 
 COMPOSE := docker compose
 
-.PHONY: help up down logs ps clean init ingest validate-bronze validate-silver test-qg-corrupted test-qg-silver test-qg-silver-differential test-audit-runs-failure upload-reports
+.PHONY: help up down logs ps clean init ingest validate-bronze validate-silver test-qg-corrupted test-qg-silver test-qg-silver-differential test-audit-runs-failure upload-reports export-gold setup-superset-kpi kpi-metier export-qa setup-superset-qa kpi-qualite export-dashboards test-e2e kpi-metier-fallback test-kpi-values
 
 help: ## Affiche la liste des cibles disponibles
 	@echo "Cibles disponibles :"
@@ -20,6 +20,16 @@ help: ## Affiche la liste des cibles disponibles
 	@echo "  make test-qg-corrupted          - teste que le quality gate Bronze bloque sur donnees corrompues"
 	@echo "  make test-qg-silver-differential - prouve que Bronze passe mais Silver bloque une FK orpheline"
 	@echo "  make test-audit-runs-failure    - verifie qu'audit_runs est ecrite meme si une etape echoue"
+	@echo "  make export-gold                - materialise Gold (MinIO Parquet) dans le schema PG 'gold' (S6)"
+	@echo "  make setup-superset-kpi         - configure Superset + dashboard KPI metier (S6)"
+	@echo "  make kpi-metier                 - export-gold puis setup-superset-kpi (cible tout-en-un S6)"
+	@echo "  make export-qa                  - materialise les metriques qualite (audit_runs + rapports) en PG (S6)"
+	@echo "  make setup-superset-qa          - configure Superset + dashboard KPI qualite (S6)"
+	@echo "  make kpi-qualite                - export-qa puis setup-superset-qa (cible tout-en-un S6)"
+	@echo "  make export-dashboards          - exporte les dashboards Superset dans superset/dashboards/ (S6)"
+	@echo "  make test-e2e                   - test d'integration bout-en-bout (mode check-only par defaut)"
+	@echo "  make kpi-metier-fallback        - plan B Python matplotlib : regenere les 4 KPI metier en PNG (S6)"
+	@echo "  make test-kpi-values            - reconcile KPI Superset vs Gold Parquet direct (S6)"
 	@echo "  make upload-reports             - uploade les rapports locaux vers MinIO (stack active)"
 	@echo "  make clean                      - arrete l'environnement et supprime les volumes nommes"
 
@@ -83,6 +93,62 @@ test-qg-silver: test-qg-silver-differential ## Alias de test-qg-silver-different
 test-audit-runs-failure: ## Verifie que audit_runs est bien ecrite meme en cas d'echec d'une etape (stack active requise)
 	@echo ">>> Test de robustesse audit_runs : scenarios de succes et d'echec simules en PG reel."
 	python3 scripts/test_audit_runs_failure.py
+
+export-gold: ## Materialise les 4 tables Gold (Parquet MinIO) dans le schema PG 'gold' (S6)
+	@echo ">>> Export Gold -> PostgreSQL (schema gold). Stack active requise."
+	docker exec \
+	  -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+	  -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
+	  -e POSTGRES_HOST=postgres \
+	  lakehouse_airflow_scheduler \
+	  python /opt/scripts/export_gold_to_postgres.py
+
+setup-superset-kpi: ## Configure Superset : connexion Gold, datasets, 4 charts, dashboard "KPI metier" (S6)
+	@echo ">>> Configuration Superset + dashboard KPI metier. Stack active requise."
+	POSTGRES_USER=$${POSTGRES_USER:-airflow} \
+	POSTGRES_PASSWORD=$${POSTGRES_PASSWORD:-airflow} \
+	POSTGRES_DB=$${POSTGRES_DB:-airflow} \
+	python3 scripts/setup_superset_kpi_metier.py
+
+kpi-metier: export-gold setup-superset-kpi ## Cible tout-en-un S6 : export Gold puis setup Superset
+
+export-qa: ## Materialise les metriques qualite (audit_runs + rapports) dans gold.qa_* (S6)
+	@echo ">>> Export des metriques qualite vers PostgreSQL (schema gold)."
+	docker exec \
+	  -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
+	  -e POSTGRES_HOST=postgres \
+	  lakehouse_airflow_scheduler \
+	  python /opt/scripts/export_quality_to_postgres.py
+
+setup-superset-qa: ## Configure Superset + dashboard "KPI qualite" (5 charts) (S6)
+	@echo ">>> Configuration Superset + dashboard KPI qualite."
+	POSTGRES_USER=$${POSTGRES_USER:-airflow} \
+	POSTGRES_PASSWORD=$${POSTGRES_PASSWORD:-airflow} \
+	POSTGRES_DB=$${POSTGRES_DB:-airflow} \
+	python3 scripts/setup_superset_kpi_qualite.py
+
+kpi-qualite: export-qa setup-superset-qa ## Cible tout-en-un S6 : export QA puis setup Superset QA
+
+export-dashboards: ## Exporte les dashboards Superset (ZIP YAML) dans superset/dashboards/ (S6)
+	@echo ">>> Export des dashboards vers superset/dashboards/."
+	python3 scripts/export_superset_dashboards.py
+
+test-e2e: ## Test d'integration bout-en-bout (check-only par defaut; ajouter ARGS='--trigger' pour declenchement reel)
+	@echo ">>> Test d'integration bout-en-bout (audit_runs + KPI metier Superset)."
+	python3 scripts/test_e2e_pipeline.py $(ARGS)
+
+kpi-metier-fallback: ## Plan B Python matplotlib : regenere les 4 KPI metier en PNG si Superset est KO (S6)
+	@echo ">>> Generation du fallback KPI metier (PNG) via matplotlib."
+	@mkdir -p reports
+	docker exec \
+	  -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
+	  -e POSTGRES_HOST=postgres \
+	  lakehouse_airflow_scheduler \
+	  python /opt/scripts/kpi_metier_fallback.py
+
+test-kpi-values: ## Reconcile les KPI Superset vs calcul direct sur Gold Parquet (verifie KPI = valeurs attendues) (S6)
+	@echo ">>> Reconciliation KPI metier : Superset vs Gold Parquet direct."
+	python3 scripts/test_kpi_metier_values.py
 
 upload-reports: ## Uploade les rapports locaux vers MinIO (stack Docker active requise)
 	@echo ">>> Upload des rapports vers s3a://lakehouse/quality_reports/bronze/"
