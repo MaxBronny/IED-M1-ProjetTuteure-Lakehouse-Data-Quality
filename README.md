@@ -443,64 +443,65 @@ cassé le jour de la soutenance.
 
 ```
 .
-├── docker-compose.yml           # Stack : MinIO, Spark, Airflow, Postgres, Superset
-├── Makefile                     # Cibles : stack, pipeline, quality gates, S6 dashboards
-├── .env.example                 # Variables d'environnement (template)
+├── docker-compose.yml           # Stack Docker : MinIO, Spark, Airflow, Postgres, Superset
+├── Makefile                     # Cibles de pilotage : stack, pipeline, quality gates, dashboards BI, tests
+├── .env.example                 # Gabarit des variables d'environnement (à copier en .env)
 ├── README.md                    # Ce fichier
 ├── airflow/
 │   └── dags/
-│       └── lakehouse_pipeline.py    # DAG 9 tâches Bronze -> QG -> Silver -> QG -> Gold + audit
+│       └── lakehouse_pipeline.py    # DAG orchestrateur : enchaîne Bronze, Silver, Gold avec quality gates et journal audit_runs
 ├── spark/
 │   └── jobs/
-│       ├── ingest_bronze.py         # Ingestion Bronze des 3 sources
-│       ├── transform_silver.py      # Dédup, nulls, normalisation -> Silver
-│       └── aggregate_gold.py        # 4 tables métier Gold (S5)
+│       ├── ingest_bronze.py         # Ingère les 3 sources vers s3a://lakehouse/bronze/ en conservant le format d'origine, partitionné par date
+│       ├── transform_silver.py      # Déduplication par clé métier, nettoyage des nulls critiques, normalisation des types, écriture Parquet Silver
+│       └── aggregate_gold.py        # Construit 4 tables métier : dim_produit, dim_client, fact_transactions, fact_evenements
 ├── contracts/
-│   ├── source_{a,b,c}.yaml          # Contrats Bronze
+│   ├── source_{a,b,c}.yaml          # Contrats Bronze : schéma, contraintes, clés primaires, règles de fraîcheur
 │   └── silver/
-│       └── source_{a,b,c}.yaml      # Contrats Silver (dont intégrité référentielle)
+│       └── source_{a,b,c}.yaml      # Contrats Silver : unicité composite, intégrité référentielle product_id vers source_c
 ├── great_expectations/
 │   ├── great_expectations.yml
 │   ├── expectations/
-│   │   ├── bronze_source_{a,b,c}.json
-│   │   └── silver_source_{a,b,c}.json
+│   │   ├── bronze_source_{a,b,c}.json  # Suites d'expectations appliquées par le quality gate Bronze
+│   │   └── silver_source_{a,b,c}.json  # Suites d'expectations Silver, avec FK dynamique résolue à l'exécution
 │   └── checkpoints/
-│       ├── bronze_checkpoint.yml
-│       └── silver_checkpoint.yml
+│       ├── bronze_checkpoint.yml       # Checkpoint Bronze (3 validations, ordre libre)
+│       └── silver_checkpoint.yml       # Checkpoint Silver (source_c validée en premier pour la résolution FK)
 ├── scripts/
-│   ├── generate_data.py                   # Génération des sources A/B/C (Olist + Faker)
-│   ├── init_minio.sh                      # Bootstrap bucket lakehouse
-│   ├── init_superset.sh                   # Bootstrap Superset
-│   ├── validate_bronze.py                 # Moteur QG Bronze (pandas + rapports)
-│   ├── validate_silver.py                 # QG Silver (lecture Parquet MinIO + FK)
-│   ├── test_qg_corrupted.py               # Test corruption Bronze
-│   ├── test_qg_silver_differential.py     # Bronze passe / Silver bloque sur FK orpheline
-│   ├── test_audit_runs_failure.py         # audit_runs écrite même sur échec (S5)
-│   ├── upload_reports_minio.py            # Upload des rapports vers MinIO
-│   ├── export_gold_to_postgres.py         # S6 : matérialise Gold -> schema PG 'gold'
-│   ├── export_quality_to_postgres.py      # S6 : matérialise métriques qualité -> gold.qa_*
-│   ├── setup_superset_kpi_metier.py       # S6 : dashboard KPI métier (API REST)
-│   ├── setup_superset_kpi_qualite.py      # S6 : dashboard KPI qualité (API REST)
-│   ├── export_superset_dashboards.py      # S6 : export ZIP versionné des dashboards
-│   ├── test_e2e_pipeline.py               # S6 : test d'intégration bout-en-bout
-│   ├── kpi_metier_fallback.py             # S6 : fallback matplotlib (plan B Superset)
-│   ├── test_kpi_metier_values.py          # S6 : réconciliation KPI Superset vs Gold Parquet
-│   └── requirements.txt
+│   ├── generate_data.py                   # Génère les 3 sources A/B/C à partir des CSV Olist (Faker, seed reproductible, paramètre --scale)
+│   ├── init_minio.sh                      # Crée le bucket lakehouse et les préfixes bronze/silver/gold/quality_reports dans MinIO
+│   ├── init_superset.sh                   # Initialise la base Superset et crée l'utilisateur admin
+│   ├── validate_bronze.py                 # Moteur du quality gate Bronze : charge les suites JSON et évalue les expectations en pandas, produit un rapport JSON + HTML
+│   ├── validate_silver.py                 # Moteur du quality gate Silver : lit les Parquet depuis MinIO, résout les FK vers source_c dynamiquement
+│   ├── upload_reports_minio.py            # Uploade les rapports JSON/HTML des quality gates vers s3a://lakehouse/quality_reports/
+│   ├── test_qg_corrupted.py               # Démonstration : supprime volontairement une colonne de source A et vérifie que le quality gate Bronze bloque le pipeline
+│   ├── test_qg_silver_differential.py     # Démonstration : une transaction avec product_id orphelin passe Bronze mais est bloquée par le quality gate Silver
+│   ├── test_audit_runs_failure.py         # Vérification : la table audit_runs reçoit une ligne complète même quand une étape du DAG échoue
+│   ├── export_gold_to_postgres.py         # Copie les 4 tables Gold Parquet (MinIO) dans le schéma PostgreSQL 'gold' utilisé par Superset
+│   ├── export_quality_to_postgres.py      # Agrège audit_runs et les rapports JSON vers gold.qa_source_volumes et gold.qa_checks
+│   ├── setup_superset_kpi_metier.py       # Crée la connexion Gold (PostgreSQL), le dataset et les 4 charts du dashboard KPI métier via l'API REST Superset
+│   ├── setup_superset_kpi_qualite.py      # Crée les 3 datasets qualité et les 5 charts du dashboard KPI qualité via l'API REST Superset
+│   ├── export_superset_dashboards.py      # Exporte les dashboards Superset au format ZIP versionnable (métadonnées, datasets, charts inclus)
+│   ├── test_e2e_pipeline.py               # Test d'intégration : déclenche un run Airflow, attend sa complétion, puis vérifie les KPI servis par Superset
+│   ├── test_kpi_metier_values.py          # Réconcilie les KPI Superset avec un calcul direct sur les Parquet Gold via pyarrow.fs.S3FileSystem
+│   ├── kpi_metier_fallback.py             # Regénère les 4 KPI métier en PNG via matplotlib, plan B utilisable si Superset est indisponible
+│   └── requirements.txt                   # Dépendances Python des scripts exécutés depuis l'hôte
 ├── superset/
 │   └── dashboards/
-│       ├── kpi_metier.zip                 # S6 : dashboard KPI métier exporté
-│       ├── kpi_qualite.zip                # S6 : dashboard KPI qualité exporté
-│       └── README.md                      # Procédure export/réimport
+│       ├── kpi_metier.zip                 # Dashboard KPI métier exporté (format natif Superset, réimportable)
+│       ├── kpi_qualite.zip                # Dashboard KPI qualité exporté (format natif Superset, réimportable)
+│       └── README.md                      # Procédure d'export et de réimport des dashboards versionnés
+├── tests/                                 # Réservé pour une future suite pytest (actuellement vide)
 ├── data/
-│   ├── initial/                           # CSV Olist (versionnés)
+│   ├── initial/                           # CSV Olist d'origine (versionnés)
 │   └── generated/                         # Sortie de generate_data.py (gitignored)
-├── reports/                               # Rapports QG locaux (gitignored)
+├── reports/                               # Rapports locaux des quality gates (gitignored)
 └── docs/
-    ├── cahier_des_charges/                # Cahier des charges PI1 (sources LaTeX + PDF)
-    ├── documentation_technique/
+    ├── cahier_des_charges/                # Cahier des charges PI1 (sources LaTeX + PDF compilé)
+    ├── documentation_technique/           # Documentation technique complémentaire
     ├── memoire_pi2/                       # Mémoire PI2 en cours de rédaction
     ├── plan_travail_operationnel/         # Plan opérationnel semaine par semaine
-    └── kpis_gold.md                       # KPI métier Gold figés (S5)
+    └── kpis_gold.md                       # Spécification figée des KPI métier Gold (tables, grain, colonnes, jointures)
 ```
 
 ## Limites actuelles et suite prévue
@@ -554,7 +555,8 @@ consolidation du mémoire en S9, soutenance en S10.
 - **Plan de travail opérationnel** :
   `docs/plan_travail_operationnel/` (PDF + `.tex`).
 - **KPI de la couche Gold** : `docs/kpis_gold.md` (tables métier,
-  grain, jointures, KPI à mesurer en S7).
+  grain, jointures employées, liste figée des KPI destinés au
+  protocole expérimental).
 - **Dashboards Superset (export/réimport)** :
   [`superset/dashboards/README.md`](superset/dashboards/README.md).
 
