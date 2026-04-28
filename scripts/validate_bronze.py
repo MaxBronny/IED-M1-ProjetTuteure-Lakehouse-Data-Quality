@@ -175,11 +175,48 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
         series = df[col].dropna()
         min_val = kwargs.get("min_value")
         max_val = kwargs.get("max_value")
-        if min_val is not None and (series < min_val).any():
-            actual_min = series.min()
+
+        # Detection du type de comparaison : datetime si la colonne est
+        # deja typee datetime ou si l'une des bornes est une chaine
+        # parsable en date (cas typique : "2023-04-01"). Sinon numerique.
+        def _is_date_str(v):
+            if not isinstance(v, str):
+                return False
+            try:
+                pd.Timestamp(v)
+                return True
+            except (ValueError, TypeError):
+                return False
+
+        if pd.api.types.is_datetime64_any_dtype(series) \
+                or _is_date_str(min_val) or _is_date_str(max_val):
+            cmp_series = pd.to_datetime(series, errors="coerce")
+            n_invalid = int(cmp_series.isna().sum())
+            if n_invalid > 0:
+                return False, f"'{col}' {n_invalid} valeurs non parsables en date"
+            min_ts = pd.Timestamp(min_val) if min_val is not None else None
+            max_ts = pd.Timestamp(max_val) if max_val is not None else None
+            if min_ts is not None and (cmp_series < min_ts).any():
+                actual_min = cmp_series.min()
+                return False, f"'{col}' min={actual_min} < {min_val}"
+            if max_ts is not None and (cmp_series > max_ts).any():
+                actual_max = cmp_series.max()
+                return False, f"'{col}' max={actual_max} > {max_val}"
+            return True, f"'{col}' dans la fenetre temporelle"
+
+        # Cas numerique. La coercion explicite signale les valeurs non
+        # numeriques comme violation : un type incompatible viole de
+        # facto la contrainte de plage qui presuppose une grandeur
+        # numerique (capture la corruption invalid_type).
+        coerced = pd.to_numeric(series, errors="coerce")
+        n_invalid = int(coerced.isna().sum())
+        if n_invalid > 0:
+            return False, f"'{col}' {n_invalid} valeurs non numeriques"
+        if min_val is not None and (coerced < min_val).any():
+            actual_min = coerced.min()
             return False, f"'{col}' min={actual_min} < {min_val}"
-        if max_val is not None and (series > max_val).any():
-            actual_max = series.max()
+        if max_val is not None and (coerced > max_val).any():
+            actual_max = coerced.max()
             return False, f"'{col}' max={actual_max} > {max_val}"
         return True, f"'{col}' dans les bornes"
 
@@ -459,6 +496,31 @@ def main() -> int:
                 "critical_failed": 1,
                 "warning_failed": 0,
                 "details": [],
+            }
+            continue
+        except Exception as exc:
+            # Une erreur de parsing au niveau loader (ex. pyarrow ArrowInvalid
+            # sur un JSONL ou la colonne timestamp passe de string a number)
+            # signifie qu'un contrat de type/schema Bronze est viole avant
+            # meme l'evaluation des expectations. On la traite comme une
+            # violation critique structuree (au lieu de laisser l'exception
+            # tuer le script et faire perdre le rapport JSON).
+            log.error("  Erreur de chargement %s : %s", name, exc)
+            total_critical_failed += 1
+            all_results[name] = {
+                "status": "fail",
+                "error": f"loader: {exc}",
+                "rows": 0,
+                "passed": 0,
+                "critical_failed": 1,
+                "warning_failed": 0,
+                "details": [{
+                    "expectation_type": "loader_parse",
+                    "kwargs": {"source": name},
+                    "severity": "critical",
+                    "success": False,
+                    "message": f"loader a echoue : {exc}",
+                }],
             }
             continue
 

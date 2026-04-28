@@ -61,6 +61,7 @@ from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
+from pyspark.sql.types import StructType
 from pyspark.sql.window import Window
 
 
@@ -286,12 +287,31 @@ def transform_source_b(df: DataFrame) -> tuple[DataFrame, dict]:
     bronze_count = df.count()
 
     # Extraction de metadata.* en colonnes plates si present.
+    # On verifie que metadata est bien un STRUCT : avec un overwrite
+    # dynamique des partitions Bronze, certaines partitions peuvent avoir
+    # ete ecrites avec un schema metadata=STRING (Spark JSON n'a pas pu
+    # inferer la structure, p. ex. partition ou tous les events ont un
+    # metadata vide). Lire l'ensemble fait alors fusionner STRUCT et
+    # STRING -> Spark retombe sur STRING et l'extraction metadata.device
+    # plante. La branche fallback expose les colonnes plates a null,
+    # conservant le schema Silver attendu par les expectations.
     has_metadata = "metadata" in df.columns
-    if has_metadata:
+    metadata_is_struct = (
+        has_metadata
+        and isinstance(df.schema["metadata"].dataType, StructType)
+    )
+    if metadata_is_struct:
         df = (
             df.withColumn("device", F.col("metadata.device"))
             .withColumn("browser", F.col("metadata.browser"))
             .withColumn("page", F.col("metadata.page"))
+            .drop("metadata")
+        )
+    elif has_metadata:
+        df = (
+            df.withColumn("device", F.lit(None).cast("string"))
+            .withColumn("browser", F.lit(None).cast("string"))
+            .withColumn("page", F.lit(None).cast("string"))
             .drop("metadata")
         )
 

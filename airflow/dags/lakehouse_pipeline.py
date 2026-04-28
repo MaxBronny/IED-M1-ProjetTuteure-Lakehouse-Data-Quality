@@ -64,6 +64,7 @@ _SPARK_SUBMIT_PREFIX = (
     " -e MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASSWORD"
     ' -e AIRFLOW_RUN_ID="$AIRFLOW_RUN_ID"'
     " -e REPORT_DIR=/opt/reports"
+    " -e INPUT_BASE=/opt/data/{{ params.data_subdir }}"
     " lakehouse_spark_master"
     " /opt/spark/bin/spark-submit"
     " --master 'local[2]'"
@@ -88,23 +89,33 @@ SPARK_GOLD_CMD = (
 )
 
 #: Commande de validation Bronze (genere les rapports dans /opt/reports/).
+#: Wrappee dans un test shell pour le mode baseline : lorsque le DAG est
+#: declenche avec ``params.enable_quality_gates = false`` (configuration
+#: baseline du protocole experimental S7), la commande retourne un simple
+#: ``echo`` et la tache reussit sans evaluer aucune expectation. Par
+#: defaut le flag vaut ``true`` (version gouvernee).
 VALIDATE_BRONZE_CMD = (
+    'if [ "{{ params.enable_quality_gates | string | lower }}" = "true" ]; then '
     "python /opt/scripts/validate_bronze.py"
-    " --data-dir /opt/data/generated"
+    " --data-dir /opt/data/{{ params.data_subdir }}"
     " --ge-dir /opt/great_expectations"
     " --report-dir /opt/reports"
     ' --run-id "$AIRFLOW_RUN_ID"'
+    '; else echo "[baseline] quality gate Bronze desactive (enable_quality_gates=false)"; fi'
 )
 
 #: Validation Silver : telecharge les Parquet Silver depuis MinIO et
-#: applique les expectations Silver.
+#: applique les expectations Silver. Meme bascule baseline/gouvernee
+#: qu'en Bronze.
 VALIDATE_SILVER_CMD = (
+    'if [ "{{ params.enable_quality_gates | string | lower }}" = "true" ]; then '
     "pip install --quiet minio pyarrow"
     " && python /opt/scripts/validate_silver.py"
     " --ge-dir /opt/great_expectations"
     " --report-dir /opt/reports"
     " --endpoint http://minio:9000"
     ' --run-id "$AIRFLOW_RUN_ID"'
+    '; else echo "[baseline] quality gate Silver desactive (enable_quality_gates=false)"; fi'
 )
 
 #: Upload des rapports vers s3a://lakehouse/quality_reports/.
@@ -321,9 +332,17 @@ def register_run_end(**context) -> None:
 
     commit_hash = _read_commit_hash()
     volumes = _compute_volumes(run_id, REPORTS_DIR_DEFAULT)
-    log.info("Cloture du run %s : status=%s volumes=%s",
+    # Persister la configuration du run (baseline vs gouvernee, sous-repertoire
+    # de donnees) dans audit_runs.details pour que le protocole experimental
+    # S7 puisse distinguer les runs sans s'appuyer sur le seul run_id.
+    conf = {}
+    if dag_run is not None and getattr(dag_run, "conf", None):
+        conf = dict(dag_run.conf)
+    volumes["details"]["conf"] = conf
+    log.info("Cloture du run %s : status=%s volumes=%s conf=%s",
              run_id, status,
-             {k: volumes[k] for k in ("bronze_rows", "silver_rows", "gold_rows")})
+             {k: volumes[k] for k in ("bronze_rows", "silver_rows", "gold_rows")},
+             conf)
 
     with _pg_connect() as conn:
         with conn.cursor() as cur:
@@ -373,16 +392,39 @@ default_args = {
     "retry_delay": timedelta(minutes=2),
 }
 
+#: Params du DAG. Deux leviers permettent au protocole experimental S7
+#: de comparer une configuration baseline (sans quality gates) a la
+#: version gouvernee (complete), sans dupliquer le DAG :
+#:
+#: * ``enable_quality_gates`` (bool, defaut ``True``) : si ``False``,
+#:   les taches ``qg_bronze`` et ``qg_silver`` sont court-circuitees
+#:   (echo no-op) afin de simuler un pipeline sans controle.
+#: * ``data_subdir`` (str, defaut ``"generated"``) : sous-repertoire de
+#:   ``/opt/data/`` consomme par l'ingestion Bronze et la validation
+#:   Bronze. Permet de pointer sur un dataset corrompu precalcule par
+#:   ``scripts/inject_corruptions.py`` (par exemple
+#:   ``corrupted_exp/schema_drift``).
+#:
+#: Les valeurs par defaut reproduisent strictement le comportement
+#: historique du DAG : aucune regression pour les triggers existants
+#: (UI, ``make test-e2e``, ``make test-qg-corrupted``, etc.).
+DAG_PARAMS = {
+    "enable_quality_gates": True,
+    "data_subdir": "generated",
+}
+
 with DAG(
     dag_id="lakehouse_pipeline",
     default_args=default_args,
     description=(
         "Pipeline Lakehouse complet : Bronze -> QG -> Silver -> QG -> "
-        "Gold, avec journal d'audit PostgreSQL."
+        "Gold, avec journal d'audit PostgreSQL. Bascule baseline "
+        "(params.enable_quality_gates=false) / gouvernee pour S7."
     ),
     start_date=datetime(2025, 4, 1),
     schedule=None,
     catchup=False,
+    params=DAG_PARAMS,
     tags=["lakehouse", "bronze", "silver", "gold", "quality", "audit"],
 ) as dag:
 
