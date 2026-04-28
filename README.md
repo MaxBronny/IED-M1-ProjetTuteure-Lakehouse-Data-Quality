@@ -22,10 +22,10 @@ Le projet cherche à répondre à la question suivante :
 La réponse proposée est un MVP de gouvernance Big Data, conteneurisé avec
 Docker Compose, dans lequel chaque couche est protégée par un *quality
 gate* capable de stopper le pipeline dès qu'un contrat de données n'est
-plus respecté. Le protocole expérimental qui mesurera effectivement
+plus respecté. Le protocole expérimental qui mesure effectivement
 l'impact des *quality gates* (comparaison baseline sans contrôle vs
-pipeline gouverné) est prévu en S7 et ne fait pas partie du livrable fin
-S6.
+pipeline gouverné, sur sept types de corruption injectés) a été exécuté
+en S7 ; ses résultats sont consolidés dans `experiments/results.csv`.
 
 ## Présentation du projet
 
@@ -140,9 +140,9 @@ Les KPI métier produits en Gold sont figés et documentés dans
 ## État d'avancement
 
 Le projet est suivi hebdomadairement dans le plan de travail
-opérationnel (`docs/plan_travail_operationnel/`). À la fin de la S6,
-les semaines S1 à S6 sont livrées, les semaines S7 à S10 sont en
-attente.
+opérationnel (`docs/plan_travail_operationnel/`). À la fin de la S7,
+les semaines S1 à S7 sont livrées (jalons J1 à J4 atteints), les
+semaines S8 à S10 sont en attente.
 
 ### S1 à S5 (livré, jalons J1-J2-J3 atteints)
 
@@ -216,13 +216,55 @@ attente.
   `pyarrow.fs.S3FileSystem`. Si les deux divergent, la chaîne
   Gold Parquet -> PostgreSQL -> Superset est suspecte.
 
-### S7 à S10 (à faire)
+### S7 (livré, jalon J4 atteint)
 
-- **S7** : protocole expérimental. Injection de corruptions contrôlée
-  (`scripts/inject_corruptions.py` prévu), comparaison baseline sans
-  *quality gate* vs pipeline gouverné, collecte des métriques de
-  détection (taux de détection, MTTR simulé, impact sur les KPI BI,
-  coût et latence).
+- **Injection de corruptions contrôlée** (`scripts/inject_corruptions.py`).
+  Sept types couverts (schema drift, null spikes, duplicats, outliers,
+  late data, valeurs impossibles, types invalides). Manifeste JSONL de
+  vérité terrain produit pour chaque dataset corrompu. Les sources non
+  ciblées par un type sont exposées en hardlink vers `data/generated/`,
+  ce qui rend chaque dataset auto-suffisant sans duplication disque.
+- **Configurations baseline et governed**. Le DAG
+  `lakehouse_pipeline.py` expose deux paramètres
+  (`enable_quality_gates`, `data_subdir`). Une exécution baseline saute
+  les *quality gates* ; une exécution governed les déclenche. Le
+  `dag_run.conf` est persisté dans `audit_runs.details` pour la
+  traçabilité.
+- **Orchestration séquentielle** (`scripts/run_experiments.py`). Sept
+  types × deux configurations = 14 runs déclenchés un à un (mode
+  `--sequential`), avec polling de complétion dans `audit_runs`.
+- **Agrégation des résultats** (`scripts/collect_results.py`). Produit
+  `experiments/results.csv` (39 colonnes par run : volumes
+  Bronze/Silver/Gold, durées, sévérité, *detection layer*, deltas KPI
+  BI vs run de référence). Conserve uniquement la dernière campagne
+  par couple `(type, config)`.
+- **Tableau final 14 runs**. Les sept baselines se terminent en
+  `success` (pipeline tolère silencieusement la corruption et propage
+  jusqu'à Gold). Les sept governed se terminent en `failed` avec
+  détection structurée : quatre en Bronze (`schema_drift`,
+  `null_spike`, `impossible_value`, `invalid_type`) et trois en Silver
+  (`duplicate`, `outlier`, `late_data`).
+- **Six campagnes successives** ont été nécessaires pour aboutir.
+  Chacune a révélé un obstacle distinct (OOM parallèle, pollution
+  inter-runs des couches MinIO, OOM séquentiel, écrasement de schéma
+  `metadata` par Spark JSON, intolérance aux types incompatibles dans
+  `validate_bronze`, parsing pyarrow strict sur JSONL hétérogène). Le
+  journal complet, avec les fixes appliqués, est consigné dans
+  [`experiments/REMEDIATION_S7_CAMPAIGN.md`](experiments/REMEDIATION_S7_CAMPAIGN.md).
+- **Fixes pipeline issus de la campagne**.
+  `spark/jobs/transform_silver.py` rend l'extraction de `metadata`
+  défensive (vérification `StructType` avant accès, fallback sur
+  colonnes plates à `null`). `scripts/validate_bronze.py` étend
+  `expect_column_values_to_be_between` aux types non numériques et
+  aux bornes datetime, et capture les erreurs de loader pyarrow comme
+  des violations contractuelles structurées plutôt que comme un
+  crash. Les contrats Silver
+  (`silver_source_a.json`, `silver_source_b.json`) ont été enrichis
+  d'un `max_value` sur les champs numériques et d'une fenêtre
+  temporelle, sans modification des règles existantes.
+
+### S8 à S10 (à faire)
+
 - **S8** : analyse des résultats expérimentaux, synthèse et
   graphiques.
 - **S9** : consolidation du mémoire PI2.
@@ -259,7 +301,14 @@ nécessaires pour exécuter le DAG Airflow complet ou les cibles S6.
 - **Mémoire du conteneur scheduler**. `docker-compose.yml` fixe
   `mem_limit: 16g` sur le scheduler. À baisser sur une machine plus
   modeste (8 Go par exemple), en acceptant de réduire le paramètre
-  `--scale` lors de la génération des données.
+  `--scale` lors de la génération des données. La campagne
+  expérimentale S7 charge en pic environ 25 Go en RAM (les trois
+  sources Bronze validées ensemble) ; un fichier
+  `docker-compose.override.yml` non versionné permet de porter la
+  limite à `48g` pour les machines disposant d'au moins 48 Go de
+  RAM disponible. Voir
+  [`experiments/REMEDIATION_S7_CAMPAIGN.md`](experiments/REMEDIATION_S7_CAMPAIGN.md)
+  pour les détails.
 - **Dépendances Python des scripts hôte**. Les cibles `make
   validate-bronze`, `make test-qg-silver-differential` et plusieurs
   scripts S6 s'exécutent depuis l'hôte et utilisent
@@ -485,6 +534,9 @@ cassé le jour de la soutenance.
 │   ├── test_e2e_pipeline.py               # Test d'intégration : déclenche un run Airflow, attend sa complétion, puis vérifie les KPI servis par Superset
 │   ├── test_kpi_metier_values.py          # Réconcilie les KPI Superset avec un calcul direct sur les Parquet Gold via pyarrow.fs.S3FileSystem
 │   ├── kpi_metier_fallback.py             # Regénère les 4 KPI métier en PNG via matplotlib, plan B utilisable si Superset est indisponible
+│   ├── inject_corruptions.py              # S7 : produit data/corrupted_exp/<type>/ pour les 7 types + manifest JSONL de vérité terrain ; hardlinks pour les sources non ciblées
+│   ├── run_experiments.py                 # S7 : orchestration séquentielle des 14 runs (7 types × {baseline, governed}), polling audit_runs, journal experiments/runs.csv
+│   ├── collect_results.py                 # S7 : agrège les runs et produit experiments/results.csv (39 colonnes par run, dernière campagne par couple)
 │   └── requirements.txt                   # Dépendances Python des scripts exécutés depuis l'hôte
 ├── superset/
 │   └── dashboards/
@@ -494,7 +546,13 @@ cassé le jour de la soutenance.
 ├── tests/                                 # Réservé pour une future suite pytest (actuellement vide)
 ├── data/
 │   ├── initial/                           # CSV Olist d'origine (versionnés)
-│   └── generated/                         # Sortie de generate_data.py (gitignored)
+│   ├── generated/                         # Sortie de generate_data.py (gitignored)
+│   └── corrupted_exp/                     # Datasets corrompus par inject_corruptions.py, un sous-dossier par type (gitignored)
+├── experiments/
+│   ├── results.csv                        # S7 : 14 lignes (7 types × {baseline, governed}), 39 colonnes par run
+│   ├── runs.csv                           # S7 : journal de déclenchement (run_id, severity, rate_used, seed)
+│   ├── REMEDIATION_S7_CAMPAIGN.md         # S7 : journal des six campagnes successives, six bugs identifiés et corrigés
+│   └── logs/                              # S7 : logs des campagnes orchestrées par run_experiments.py (gitignored)
 ├── reports/                               # Rapports locaux des quality gates (gitignored)
 └── docs/
     ├── cahier_des_charges/                # Cahier des charges PI1 (sources LaTeX + PDF compilé)
@@ -530,33 +588,42 @@ connues et volontairement laissées en l'état :
   matérialisée des tables Gold dans PostgreSQL, produite à la main
   via `make export-gold`. Trino (qui aurait permis de requêter les
   Parquet sans duplication) n'a pas été ajouté à la stack.
-- **Protocole expérimental non joué**. Les *quality gates* sont
-  fonctionnels et leur effet est démontré unitairement
-  (`test_qg_corrupted.py`, `test_qg_silver_differential.py`), mais
-  la mesure chiffrée de leur apport (S7) reste à faire : injection
-  de corruptions à volume variable, comparaison baseline sans QG vs
-  pipeline gouverné, taux de détection, MTTR simulé, coût et
-  latence.
+- **Couverture expérimentale calibrée mais perfectible**. Le tableau
+  `experiments/results.csv` produit en S7 distingue les 14 runs
+  baseline vs governed sur les 7 types de corruption, mais certains
+  choix doivent être discutés en S8 : les bornes des nouvelles
+  expectations Silver (`max_value` à 100 000 sur les prix, fenêtre
+  temporelle 2023-04-01 à 2025-04-30) sont conservatrices et ne
+  capturent pas toutes les valeurs aberrantes possibles ; la
+  corruption `late_data` est détectée en Silver via la fenêtre
+  temporelle, mais les décalages restant à l'intérieur de la fenêtre
+  ne sont pas attrapés ; aucune métrique CPU/RAM n'a été collectée
+  par run.
 - **Mémoire PI2 partiellement rédigé**. Le chapitre 4 (conception et
-  implémentation) est en cours. Les chapitres 5 (protocole
-  expérimental) et 6 (analyse critique) ne sont pas encore entamés.
+  implémentation) est terminé. Le chapitre 5 (protocole expérimental
+  et résultats S7) est en cours. Le chapitre 6 (analyse critique
+  consolidée) sera finalisé en S8 et S9.
 
-Les semaines restantes du planning (S7 à S10) adressent directement
-ces limites : protocole expérimental chiffré en S7, analyse en S8,
-consolidation du mémoire en S9, soutenance en S10.
+Les semaines restantes du planning (S8 à S10) adressent directement
+ces limites : analyse fine des résultats et graphiques comparatifs en
+S8, consolidation du mémoire en S9, soutenance en S10.
 
 ## Documentation
 
 - **Cahier des charges (PI1)** : `docs/cahier_des_charges/` (PDF
   compilé et sources LaTeX).
 - **Documentation technique** : `docs/documentation_technique/`.
-- **Mémoire PI2** : `docs/memoire_pi2/` (chapitre 4 en cours de
-  rédaction).
+- **Mémoire PI2** : `docs/memoire_pi2/` (chapitre 4 terminé,
+  chapitre 5 en cours).
 - **Plan de travail opérationnel** :
   `docs/plan_travail_operationnel/` (PDF + `.tex`).
 - **KPI de la couche Gold** : `docs/kpis_gold.md` (tables métier,
   grain, jointures employées, liste figée des KPI destinés au
   protocole expérimental).
+- **Journal de la campagne expérimentale S7** :
+  [`experiments/REMEDIATION_S7_CAMPAIGN.md`](experiments/REMEDIATION_S7_CAMPAIGN.md)
+  (chronologie des six campagnes, six bugs identifiés, fixes appliqués,
+  tableau final).
 - **Dashboards Superset (export/réimport)** :
   [`superset/dashboards/README.md`](superset/dashboards/README.md).
 
