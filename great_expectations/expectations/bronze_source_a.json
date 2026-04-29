@@ -22,7 +22,7 @@
           "payment_type",
           "payment_value"
         ],
-        "exact_match": false
+        "exact_match": true
       },
       "meta": { "contract_rule": "schema" }
     },

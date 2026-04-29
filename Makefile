@@ -5,7 +5,7 @@
 
 COMPOSE := docker compose
 
-.PHONY: help up down logs ps clean init ingest validate-bronze validate-silver test-qg-corrupted test-qg-silver test-qg-silver-differential test-audit-runs-failure upload-reports export-gold setup-superset-kpi kpi-metier export-qa setup-superset-qa kpi-qualite export-dashboards test-e2e kpi-metier-fallback test-kpi-values
+.PHONY: help up down logs ps clean init ingest validate-bronze validate-silver test-qg-corrupted test-qg-silver test-qg-silver-differential test-audit-runs-failure upload-reports export-gold setup-superset-kpi kpi-metier export-qa setup-superset-qa kpi-qualite export-dashboards test-e2e kpi-metier-fallback test-kpi-values clean-experiments
 
 help: ## Affiche la liste des cibles disponibles
 	@echo "Cibles disponibles :"
@@ -32,6 +32,8 @@ help: ## Affiche la liste des cibles disponibles
 	@echo "  make test-kpi-values            - reconcile KPI Superset vs Gold Parquet direct (S6)"
 	@echo "  make upload-reports             - uploade les rapports locaux vers MinIO (stack active)"
 	@echo "  make clean                      - arrete l'environnement et supprime les volumes nommes"
+	@echo "  make clean-experiments          - dry-run du nettoyage MinIO/reports/logs experimentaux (S8)"
+	@echo "                                    appliquer reellement : make clean-experiments ARGS=\"--yes\""
 
 up: ## Demarre l'environnement en arriere-plan
 	$(COMPOSE) up -d
@@ -160,3 +162,9 @@ clean: ## Arrete l'environnement et supprime les volumes nommes du projet
 	@echo ">>> Suppression des conteneurs, du reseau et des volumes nommes du projet."
 	@echo ">>> Les bind mounts (./data, ./airflow/dags, ./spark/jobs) sont preserves."
 	$(COMPOSE) down --volumes --remove-orphans
+
+clean-experiments: ## Nettoie l'etat experimental (MinIO bronze/silver/gold + reports exp__* + logs) avant nouvelle campagne (S8)
+	@echo ">>> Nettoyage experimental. Mode dry-run par defaut."
+	@echo ">>> Pour appliquer reellement : make clean-experiments ARGS=\"--yes\""
+	@echo ">>> Pour aussi supprimer reports/{bronze,silver}_report_exp__* : ARGS=\"--yes --reports\""
+	./scripts/clean_experiments.sh $(ARGS)

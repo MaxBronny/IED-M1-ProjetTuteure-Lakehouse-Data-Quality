@@ -263,10 +263,66 @@ semaines S8 à S10 sont en attente.
   d'un `max_value` sur les champs numériques et d'une fenêtre
   temporelle, sans modification des règles existantes.
 
-### S8 à S10 (à faire)
+### S8 (partiellement livré)
 
-- **S8** : analyse des résultats expérimentaux, synthèse et
-  graphiques.
+Tâches S8 du plan opérationnel découpées en deux blocs : *analyse
+des résultats* et *corrections mineures du pipeline*. Les blocs 1 à
+4 ci-dessous sont terminés, la rédaction du chapitre 5 du mémoire
+et le chapitre conclusion restent à faire.
+
+- **Analyse quantitative des 14 runs** (`scripts/analyze_s8_results.py`).
+  Recalcule par type de corruption : taux de détection binaire (DAG
+  bloqué par la QG), détection vraie (la QG voit la corruption
+  injectée, pas un effet de bord), volume de violations critiques
+  rapportées, écart relatif des KPI métier baseline vs run de
+  référence, durée relative governed vs baseline. Produit
+  `experiments/analysis/metrics_summary.csv` (33 colonnes par type),
+  `experiments/analysis/detection_analysis.md` (analyse cas par
+  cas), et 4 graphiques dans `experiments/figures/`
+  (`detection_per_type.png`, `kpi_delta_baseline.png`,
+  `duration_compare.png`, `violations_count.png`).
+- **Corrections mineures du pipeline post-analyse** (4 fixes
+  ciblés). `scripts/validate_bronze.py` : (1) la branche datetime de
+  `expect_column_values_to_be_between` accumule maintenant les
+  findings au lieu de court-circuiter sur la première
+  non-parseabilité (corrige la détection de `late_data`) ; (2) la
+  branche numérique remonte la cardinalité (`N valeurs < seuil
+  (min observed: ...)`) au lieu d'un message sans compte (corrige
+  l'extractibilité quantitative pour `outlier`) ; (3)
+  `expect_table_columns_to_match_set` respecte désormais
+  `exact_match` et signale les colonnes inattendues. Suites
+  `bronze_source_a.json` et `bronze_source_b.json` passées en
+  `exact_match: true` (détecte la portion *extra column* de
+  `schema_drift`). `scripts/analyze_s8_results.py` lit en complément
+  `silver_counts_<run_id>.json` pour calculer
+  `excess_silver_dropped_dedup_a` (signal quantitatif post-dedup
+  pour `duplicate`, que les QG ne peuvent pas voir directement).
+- **Procédure d'hygiène de campagne**. `scripts/clean_experiments.sh`
+  encapsule le nettoyage des couches MinIO `bronze/silver/gold/`
+  (résidus de campagnes antérieures qui produisaient des faux
+  positifs) et des logs `experiments/logs/`. Cible Make associée :
+  `make clean-experiments` (dry-run par défaut, `ARGS="--yes"` pour
+  appliquer). Préserve explicitement `quality_reports/`,
+  `data/generated/`, `data/corrupted_exp/`, `experiments/results.csv`
+  et tous les rapports `e2e_*` ou `test_*` historiques.
+- **Campagne 7 confirmant les fixes**. Une nouvelle campagne
+  séquentielle de 14 runs a été exécutée après nettoyage
+  préalable. Lecture honnête : 6/7 corruptions détectées par les
+  QG (vs 7/7 *apparent* en campagne 6, où `duplicate` produisait
+  un faux positif sur des partitions Silver fantômes). Le 7e cas
+  (`duplicate`) est mesuré post-dedup avec
+  `excess_silver_dropped_dedup_a = 44 853` (= manifest exact). Le
+  bilan détaillé, les trois statuts possibles d'une corruption
+  (détectée par QG, corrigée silencieusement, non détectée), et
+  la décision Option A retenue pour `late_data` sont consignés
+  dans
+  [`experiments/analysis/pipeline_minor_fixes.md`](experiments/analysis/pipeline_minor_fixes.md).
+
+### S8 (à faire) à S10
+
+- **S8 (reste à faire)** : rédaction du chapitre 5 (résultats
+  expérimentaux + analyse) et démarrage du chapitre 6 (conclusion,
+  limites, perspectives).
 - **S9** : consolidation du mémoire PI2.
 - **S10** : soutenance.
 
@@ -419,6 +475,7 @@ sont écrits dans `data/generated/`, ignoré par Git.
 | `make test-e2e`           | Test d'intégration bout-en-bout (mode `check-only` par défaut, `ARGS='--trigger'` pour déclencher)   |
 | `make kpi-metier-fallback`| Plan B matplotlib : regénère les 4 KPI métier en PNG si Superset est indisponible                    |
 | `make test-kpi-values`    | Réconcilie les KPI servis par Superset avec un calcul direct sur Gold Parquet                        |
+| `make clean-experiments`  | Nettoyage MinIO `bronze/silver/gold` + logs de campagne (S8, dry-run par défaut, `ARGS="--yes"` pour appliquer) |
 | `make help`               | Liste toutes les cibles                                                                              |
 
 ## Dashboards et validation
@@ -537,6 +594,8 @@ cassé le jour de la soutenance.
 │   ├── inject_corruptions.py              # S7 : produit data/corrupted_exp/<type>/ pour les 7 types + manifest JSONL de vérité terrain ; hardlinks pour les sources non ciblées
 │   ├── run_experiments.py                 # S7 : orchestration séquentielle des 14 runs (7 types × {baseline, governed}), polling audit_runs, journal experiments/runs.csv
 │   ├── collect_results.py                 # S7 : agrège les runs et produit experiments/results.csv (39 colonnes par run, dernière campagne par couple)
+│   ├── analyze_s8_results.py              # S8 : analyse quantitative par type, écrit metrics_summary.csv, detection_analysis.md, et 4 figures matplotlib
+│   ├── clean_experiments.sh               # S8 : nettoyage hygiène de campagne (MinIO bronze/silver/gold + logs locaux), dry-run par défaut
 │   └── requirements.txt                   # Dépendances Python des scripts exécutés depuis l'hôte
 ├── superset/
 │   └── dashboards/
@@ -552,6 +611,11 @@ cassé le jour de la soutenance.
 │   ├── results.csv                        # S7 : 14 lignes (7 types × {baseline, governed}), 39 colonnes par run
 │   ├── runs.csv                           # S7 : journal de déclenchement (run_id, severity, rate_used, seed)
 │   ├── REMEDIATION_S7_CAMPAIGN.md         # S7 : journal des six campagnes successives, six bugs identifiés et corrigés
+│   ├── analysis/
+│   │   ├── metrics_summary.csv            # S8 : métriques par type (33 colonnes : détection binaire, true positive, cardinalités, KPI deltas, durées, dedup excess)
+│   │   ├── detection_analysis.md          # S8 : analyse cas par cas des 7 types, lecture honnête détection vs effets de bord
+│   │   └── pipeline_minor_fixes.md        # S8 : journal des 4 fixes mineurs, procédure de nettoyage, doc duplicate, décision late_data
+│   ├── figures/                           # S8 : 4 graphiques matplotlib comparatifs (detection, KPI delta, durée, violations)
 │   └── logs/                              # S7 : logs des campagnes orchestrées par run_experiments.py (gitignored)
 ├── reports/                               # Rapports locaux des quality gates (gitignored)
 └── docs/
@@ -588,25 +652,41 @@ connues et volontairement laissées en l'état :
   matérialisée des tables Gold dans PostgreSQL, produite à la main
   via `make export-gold`. Trino (qui aurait permis de requêter les
   Parquet sans duplication) n'a pas été ajouté à la stack.
-- **Couverture expérimentale calibrée mais perfectible**. Le tableau
-  `experiments/results.csv` produit en S7 distingue les 14 runs
-  baseline vs governed sur les 7 types de corruption, mais certains
-  choix doivent être discutés en S8 : les bornes des nouvelles
-  expectations Silver (`max_value` à 100 000 sur les prix, fenêtre
-  temporelle 2023-04-01 à 2025-04-30) sont conservatrices et ne
-  capturent pas toutes les valeurs aberrantes possibles ; la
-  corruption `late_data` est détectée en Silver via la fenêtre
-  temporelle, mais les décalages restant à l'intérieur de la fenêtre
-  ne sont pas attrapés ; aucune métrique CPU/RAM n'a été collectée
-  par run.
+- **Score de détection réel : 6/7 corruptions vraiment détectées par
+  les QG**, après l'analyse S8 et la campagne 7 post-nettoyage. Le
+  7e cas (`duplicate`) est mécaniquement corrigé par la
+  déduplication métier de `transform_silver` avant d'atteindre la
+  QG Silver et n'est donc pas bloqué par la gouvernance. Une
+  mesure quantitative complémentaire
+  (`excess_silver_dropped_dedup_a`, signal post-dedup) permet de
+  chiffrer la corruption a posteriori : 44 853 sur le run baseline
+  duplicate, exactement le nombre injecté selon le manifest. Cette
+  distinction entre *violation contractuelle bloquante* et
+  *correction silencieuse par transformation* est documentée en
+  détail dans
+  [`experiments/analysis/pipeline_minor_fixes.md`](experiments/analysis/pipeline_minor_fixes.md).
+- **Détection partielle de `late_data`**. La fenêtre temporelle
+  `[2023-04-01, 2025-04-30]` calibrée pour ne pas casser le golden
+  path n'attrape que ~1.5 % des décalages (8 515 sur 560 255).
+  Le DAG est bien bloqué (suffisant pour le livrable binaire) mais
+  la quantification est sous-évaluée. Une règle plus stricte
+  (`year(timestamp) == year_partition`) est documentée comme
+  amélioration post-analyse non activée — l'activer changerait le
+  protocole expérimental et ne pourrait pas être comparé aux
+  résultats actuels.
+- **Pas de métrique CPU/RAM par run**. Le coût de la gouvernance
+  est mesuré uniquement par la durée DAG (`relative_duration_pct`
+  dans `metrics_summary.csv`). Mesures système hors périmètre PI2.
 - **Mémoire PI2 partiellement rédigé**. Le chapitre 4 (conception et
   implémentation) est terminé. Le chapitre 5 (protocole expérimental
-  et résultats S7) est en cours. Le chapitre 6 (analyse critique
-  consolidée) sera finalisé en S8 et S9.
+  et résultats S7-S8) est en cours. Le chapitre 6 (conclusion,
+  limites, perspectives) sera démarré sur la fin S8 et finalisé en
+  S9.
 
-Les semaines restantes du planning (S8 à S10) adressent directement
-ces limites : analyse fine des résultats et graphiques comparatifs en
-S8, consolidation du mémoire en S9, soutenance en S10.
+Les semaines restantes du planning (fin S8 à S10) adressent
+directement ces limites : finalisation du chapitre résultats en
+intégrant l'analyse S8 et le bilan honnête sur `duplicate`,
+consolidation du mémoire en S9, soutenance en S10.
 
 ## Documentation
 
@@ -624,6 +704,18 @@ S8, consolidation du mémoire en S9, soutenance en S10.
   [`experiments/REMEDIATION_S7_CAMPAIGN.md`](experiments/REMEDIATION_S7_CAMPAIGN.md)
   (chronologie des six campagnes, six bugs identifiés, fixes appliqués,
   tableau final).
+- **Analyse quantitative S8** :
+  [`experiments/analysis/detection_analysis.md`](experiments/analysis/detection_analysis.md)
+  (lecture cas par cas des 7 types, comparaison baseline vs
+  governed, tableaux KPI delta) et
+  [`experiments/analysis/pipeline_minor_fixes.md`](experiments/analysis/pipeline_minor_fixes.md)
+  (4 fixes mineurs, procédure de nettoyage de campagne,
+  documentation détaillée du cas `duplicate`, décision Option A
+  retenue pour `late_data`).
+- **Tableau de métriques S8** :
+  `experiments/analysis/metrics_summary.csv` (33 colonnes par
+  type) et figures
+  `experiments/figures/{detection_per_type,kpi_delta_baseline,duration_compare,violations_count}.png`.
 - **Dashboards Superset (export/réimport)** :
   [`superset/dashboards/README.md`](superset/dashboards/README.md).
 

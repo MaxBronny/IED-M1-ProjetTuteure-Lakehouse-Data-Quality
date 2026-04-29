@@ -129,9 +129,16 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
     if etype == "expect_table_columns_to_match_set":
         expected = set(kwargs["column_set"])
         actual = set(df.columns)
+        exact_match = bool(kwargs.get("exact_match", False))
         missing = expected - actual
+        unexpected = actual - expected
+        issues: list[str] = []
         if missing:
-            return False, f"colonnes manquantes : {missing}"
+            issues.append(f"colonnes manquantes : {sorted(missing)}")
+        if exact_match and unexpected:
+            issues.append(f"colonnes inattendues : {sorted(unexpected)}")
+        if issues:
+            return False, " ; ".join(issues)
         return True, "colonnes presentes"
 
     if etype == "expect_column_to_exist":
@@ -192,32 +199,52 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
                 or _is_date_str(min_val) or _is_date_str(max_val):
             cmp_series = pd.to_datetime(series, errors="coerce")
             n_invalid = int(cmp_series.isna().sum())
-            if n_invalid > 0:
-                return False, f"'{col}' {n_invalid} valeurs non parsables en date"
+            # On separe la verification de parseabilite de la verification
+            # de fenetre : une fraction de timestamps non parsables ne doit
+            # pas masquer une violation de bornes sur les timestamps
+            # parsables (cas late_data, fix S8).
+            parseable = cmp_series.dropna()
             min_ts = pd.Timestamp(min_val) if min_val is not None else None
             max_ts = pd.Timestamp(max_val) if max_val is not None else None
-            if min_ts is not None and (cmp_series < min_ts).any():
-                actual_min = cmp_series.min()
-                return False, f"'{col}' min={actual_min} < {min_val}"
-            if max_ts is not None and (cmp_series > max_ts).any():
-                actual_max = cmp_series.max()
-                return False, f"'{col}' max={actual_max} > {max_val}"
+            n_below = int((parseable < min_ts).sum()) if min_ts is not None else 0
+            n_above = int((parseable > max_ts).sum()) if max_ts is not None else 0
+            issues_dt: list[str] = []
+            if n_invalid > 0:
+                issues_dt.append(f"{n_invalid} non parsables en date")
+            if n_below > 0:
+                actual_min = parseable.min()
+                issues_dt.append(f"{n_below} valeurs < {min_val} (min observed: {actual_min})")
+            if n_above > 0:
+                actual_max = parseable.max()
+                issues_dt.append(f"{n_above} valeurs > {max_val} (max observed: {actual_max})")
+            if issues_dt:
+                return False, f"'{col}' " + " ; ".join(issues_dt)
             return True, f"'{col}' dans la fenetre temporelle"
 
         # Cas numerique. La coercion explicite signale les valeurs non
         # numeriques comme violation : un type incompatible viole de
         # facto la contrainte de plage qui presuppose une grandeur
         # numerique (capture la corruption invalid_type).
+        # Symetrie avec le branchement datetime : on accumule les
+        # findings pour exposer la cardinalite des violations
+        # (fix S8 outlier : permet d'extraire un compte exploitable
+        # depuis les messages des QG).
         coerced = pd.to_numeric(series, errors="coerce")
         n_invalid = int(coerced.isna().sum())
+        valid = coerced.dropna()
+        n_below = int((valid < min_val).sum()) if min_val is not None else 0
+        n_above = int((valid > max_val).sum()) if max_val is not None else 0
+        issues_num: list[str] = []
         if n_invalid > 0:
-            return False, f"'{col}' {n_invalid} valeurs non numeriques"
-        if min_val is not None and (coerced < min_val).any():
-            actual_min = coerced.min()
-            return False, f"'{col}' min={actual_min} < {min_val}"
-        if max_val is not None and (coerced > max_val).any():
-            actual_max = coerced.max()
-            return False, f"'{col}' max={actual_max} > {max_val}"
+            issues_num.append(f"{n_invalid} valeurs non numeriques")
+        if n_below > 0:
+            actual_min = valid.min()
+            issues_num.append(f"{n_below} valeurs < {min_val} (min observed: {actual_min})")
+        if n_above > 0:
+            actual_max = valid.max()
+            issues_num.append(f"{n_above} valeurs > {max_val} (max observed: {actual_max})")
+        if issues_num:
+            return False, f"'{col}' " + " ; ".join(issues_num)
         return True, f"'{col}' dans les bornes"
 
     if etype == "expect_column_values_to_be_in_set":
