@@ -311,12 +311,7 @@ et le chapitre conclusion restent à faire.
   QG (vs 7/7 *apparent* en campagne 6, où `duplicate` produisait
   un faux positif sur des partitions Silver fantômes). Le 7e cas
   (`duplicate`) est mesuré post-dedup avec
-  `excess_silver_dropped_dedup_a = 44 853` (= manifest exact). Le
-  bilan détaillé, les trois statuts possibles d'une corruption
-  (détectée par QG, corrigée silencieusement, non détectée), et
-  la décision Option A retenue pour `late_data` sont consignés
-  dans
-  [`experiments/analysis/pipeline_minor_fixes.md`](experiments/analysis/pipeline_minor_fixes.md).
+  `excess_silver_dropped_dedup_a = 44 853` (= manifest exact).
 
 ### S8 (à faire) à S10
 
