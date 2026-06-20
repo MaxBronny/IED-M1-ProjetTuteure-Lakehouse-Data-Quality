@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/kpi_metier_fallback.py
+# Rôle : Plan B matplotlib : régénère les quatre KPI métier en PNG si Superset est indisponible.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make kpi-metier-fallback
+# =====================================================================
+
 """Plan B pour le dashboard KPI metier (S6, point de vigilance).
 
 Genere les quatre KPI metier en matplotlib a partir de la table

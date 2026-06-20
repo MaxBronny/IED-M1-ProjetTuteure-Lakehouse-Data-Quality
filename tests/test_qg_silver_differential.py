@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : tests/test_qg_silver_differential.py
+# Rôle : Test de validation : prouve qu'une clé étrangère orpheline passe Bronze mais est bloquée par le quality gate Silver.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make test-qg-silver-differential
+# =====================================================================
+
 """Test differentiel Quality Gate Bronze vs Silver.
 
 But pedagogique : prouver qu'une corruption introduite en Bronze peut
@@ -23,7 +34,7 @@ Usage
 -----
 ::
 
-    python scripts/test_qg_silver_differential.py
+    python tests/test_qg_silver_differential.py
 
 Code retour :
     0  comportement attendu observe (Bronze passe, Silver bloque)

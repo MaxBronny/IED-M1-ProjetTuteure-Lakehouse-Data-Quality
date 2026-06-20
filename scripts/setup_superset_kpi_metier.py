@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/setup_superset_kpi_metier.py
+# Rôle : Configure Superset (connexion Gold, dataset, charts) pour le dashboard KPI métier via l'API REST.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make setup-superset-kpi
+# =====================================================================
+
 """Configure Superset pour le dashboard KPI metier de la S6.
 
 Ce script configure Superset de bout-en-bout via son API REST v1 pour

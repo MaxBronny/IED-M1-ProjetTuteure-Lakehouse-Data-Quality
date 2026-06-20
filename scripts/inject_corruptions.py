@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/inject_corruptions.py
+# Rôle : Injecte des corruptions contrôlées (sept types) dans les données et produit un manifest de vérité terrain (protocole expérimental).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : python3 scripts/inject_corruptions.py --type <type> [...] (ou via run_experiments.py)
+# =====================================================================
+
 """Injecte des corruptions controlees dans ``data/generated/``.
 
 Ce script prend en entree le repertoire des donnees propres produites par
@@ -156,6 +167,7 @@ class Rates:
     invalid_type: float | None = None
 
     def for_type(self, corruption_type: str) -> float:
+        """Taux pour un type donne : surcharge --rate-<type> si fournie, sinon le taux de base."""
         if corruption_type not in CORRUPTION_TYPES:
             raise ValueError(f"Unknown corruption type: {corruption_type}")
         override = getattr(self, corruption_type)
@@ -175,6 +187,7 @@ class Context:
 
     @property
     def profile(self) -> dict[str, float]:
+        """Profil de severite courant (multiplicateurs de taux et d'amplitude)."""
         return SEVERITY_PROFILES[self.severity]
 
     def effective_rate(self, corruption_type: str) -> float:
@@ -296,6 +309,7 @@ class ManifestWriter:
     """Ecrit les entrees manifest au fil de l'eau, une par ligne JSON."""
 
     def __init__(self, path: Path):
+        """Prepare l'ecrivain (fichier ouvert seulement a l'entree du ``with``)."""
         self.path = path
         self._fh = None
         self.count = 0
@@ -303,16 +317,23 @@ class ManifestWriter:
         self.counts_by_source: dict[str, int] = {}
 
     def __enter__(self) -> "ManifestWriter":
+        """Ouvre le fichier manifest en ecriture (cree les dossiers parents)."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._fh = self.path.open("w", encoding="utf-8")
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
+        """Ferme le fichier manifest, meme en cas d'exception dans le ``with``."""
         if self._fh is not None:
             self._fh.close()
             self._fh = None
 
     def write(self, entry: dict) -> None:
+        """Ecrit une entree (une ligne JSON) et met a jour les compteurs.
+
+        Les compteurs par type et par source servent au recapitulatif de
+        fin de run et au controle de coherence avec ``collect_results.py``.
+        """
         if self._fh is None:
             raise RuntimeError("ManifestWriter is not opened")
         line = json.dumps(entry, ensure_ascii=False, default=_json_default)
@@ -324,6 +345,7 @@ class ManifestWriter:
         self.counts_by_source[src] = self.counts_by_source.get(src, 0) + 1
 
     def write_all(self, entries: Iterable[dict]) -> None:
+        """Ecrit une sequence d'entrees via :meth:`write`."""
         for e in entries:
             self.write(e)
 
@@ -376,6 +398,13 @@ def make_entry(
     new_value: Any = None,
     details: dict | None = None,
 ) -> dict:
+    """Construit une entree de manifest (verite terrain d'UNE corruption).
+
+    Chaque entree localise precisement la corruption (source, fichier,
+    ligne, cle metier, colonne) et conserve l'ancienne et la nouvelle
+    valeur. C'est cette granularite qui permet ensuite de comparer ce que
+    les quality gates detectent a ce qui a reellement ete injecte.
+    """
     return {
         "run_id": ctx.run_id,
         "seed": ctx.seed,
@@ -397,6 +426,7 @@ def make_entry(
 # ---------------------------------------------------------------------------
 
 def build_run_id() -> str:
+    """Identifiant de run d'injection : horodatage UTC + suffixe aleatoire court."""
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     return f"{ts}_{uuid.uuid4().hex[:6]}"
 
@@ -409,6 +439,11 @@ def reset_output_dir(output_dir: Path) -> None:
 
 
 def _row_key(df: pd.DataFrame, idx: int, key_col: str) -> str | None:
+    """Cle metier de la ligne ``idx`` (ex. order_id), ou None si absente/NaN.
+
+    Best-effort volontaire : le manifest reste exploitable meme quand la
+    colonne cle a elle-meme ete corrompue ou supprimee.
+    """
     if key_col not in df.columns:
         return None
     try:
@@ -426,6 +461,12 @@ def _row_key(df: pd.DataFrame, idx: int, key_col: str) -> str | None:
 
 
 def _pick_row_indices(ctx: Context, n: int, rate: float) -> list[int]:
+    """Tire les lignes a corrompre : Bernoulli(rate) par ligne, RNG seedee.
+
+    Le tirage par ligne (plutot qu'un quota fixe) reproduit des corruptions
+    reparties naturellement dans le fichier ; la graine du Context rend la
+    selection rejouable a l'identique (reproductibilite du protocole).
+    """
     if n == 0 or rate <= 0:
         return []
     mask = ctx.rng.random(n) < rate
@@ -457,6 +498,11 @@ def expected_window(cfg: SourceConfig, filename: str) -> tuple[pd.Timestamp, pd.
 # ---------------------------------------------------------------------------
 
 def load_file(cfg: SourceConfig, path: Path) -> pd.DataFrame:
+    """Charge un fichier source en DataFrame selon le format declare (csv/jsonl/parquet).
+
+    Le JSONL est lu ligne a ligne (json.loads) plutot que via pandas pour
+    preserver fidelement les objets imbriques (champ ``metadata`` de source_b).
+    """
     if cfg.file_format == "csv":
         return pd.read_csv(path)
     if cfg.file_format == "jsonl":
@@ -473,6 +519,12 @@ def load_file(cfg: SourceConfig, path: Path) -> pd.DataFrame:
 
 
 def write_file(cfg: SourceConfig, df: pd.DataFrame, path: Path) -> None:
+    """Ecrit le DataFrame corrompu dans le format d'origine de la source.
+
+    En JSONL, les NaN pandas sont reconvertis en ``null`` JSON : un NaN
+    serialise tel quel produirait un JSON invalide et fausserait le test
+    (echec de parsing au lieu de la corruption voulue).
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     if cfg.file_format == "csv":
         df.to_csv(path, index=False)
@@ -1041,6 +1093,7 @@ def run(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 def _rate_type(value: str) -> float:
+    """Type argparse : taux de corruption valide dans [0, 1]."""
     f = float(value)
     if not 0.0 <= f <= 1.0:
         raise argparse.ArgumentTypeError(f"le taux doit etre dans [0, 1] (recu {f})")
@@ -1048,6 +1101,7 @@ def _rate_type(value: str) -> float:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Construit et applique le parseur CLI (un flag --rate-<type> par corruption)."""
     parser = argparse.ArgumentParser(
         description=(
             "Injecte des corruptions controlees dans data/generated/ pour "
@@ -1104,6 +1158,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entree CLI : parse les arguments puis delegue a :func:`run`."""
     args = parse_args(argv)
     try:
         return run(args)

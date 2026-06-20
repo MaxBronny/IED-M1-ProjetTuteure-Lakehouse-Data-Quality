@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : contracts/source_b.yaml
+# Rôle : Contrat de données Bronze de la source B : schéma, contraintes, clés primaires et règles de fraîcheur.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Non applicable (chargé par le quality gate Bronze).
+# =====================================================================
+
 # =============================================================================
 # Contrat de donnees — Source B (Evenements utilisateurs)
 # Couche : Bronze

@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/validate_silver.py
+# Rôle : Moteur du quality gate Silver : valide les Parquet Silver lus depuis MinIO, dont l'intégrité référentielle vers source_c.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make validate-silver
+# =====================================================================
+
 """Validation Silver - execute les expectations Silver sur les donnees Parquet.
 
 Ce script telecharge les Parquet ecrits par ``spark/jobs/transform_silver.py``

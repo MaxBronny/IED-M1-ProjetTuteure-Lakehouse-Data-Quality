@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : tests/test_e2e_pipeline.py
+# Rôle : Test d'intégration bout-en-bout : déclenche un run Airflow et vérifie les KPI servis par Superset.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make test-e2e
+# =====================================================================
+
 """Test d'integration bout-en-bout du pipeline Lakehouse (S6).
 
 Parcours reel verifie :
@@ -24,9 +35,9 @@ declenche + attente (long : 30-60 min selon scale).
 
 Usage :
 
-    python3 scripts/test_e2e_pipeline.py                # check-only
-    python3 scripts/test_e2e_pipeline.py --trigger      # trigger + wait
-    python3 scripts/test_e2e_pipeline.py --trigger --timeout-min 75
+    python3 tests/test_e2e_pipeline.py                # check-only
+    python3 tests/test_e2e_pipeline.py --trigger      # trigger + wait
+    python3 tests/test_e2e_pipeline.py --trigger --timeout-min 75
 
 Code retour :
     0  toutes les verifications passent

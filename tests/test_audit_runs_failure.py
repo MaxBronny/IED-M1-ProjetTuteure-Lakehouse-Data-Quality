@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : tests/test_audit_runs_failure.py
+# Rôle : Test de robustesse : vérifie que la table audit_runs est renseignée même lorsqu'une étape du DAG échoue.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make test-audit-runs-failure
+# =====================================================================
+
 """Test de robustesse de la table ``audit_runs`` (point de vigilance S5).
 
 Ce script verifie factuellement que la ligne d'audit d'un run est bien
@@ -26,7 +37,7 @@ Usage
 -----
 ::
 
-    python3 scripts/test_audit_runs_failure.py
+    python3 tests/test_audit_runs_failure.py
 
 Code retour :
     0  les deux scenarios laissent bien une trace en base

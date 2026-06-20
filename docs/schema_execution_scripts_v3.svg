@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="2740" viewBox="0 0 2200 2740">
+<defs>
+<marker id="aC" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+<marker id="aD" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563EB"/></marker>
+<marker id="aO" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#EA580C"/></marker>
+</defs>
+<rect x="0" y="0" width="2200" height="2740" fill="#FFFFFF"/>
+<rect x="40" y="16" width="2120" height="88" rx="14" fill="#1E293B"/>
+<text x="1100" y="52" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="30" font-weight="bold" fill="#F8FAFC" text-anchor="middle">Projet Lakehouse - Schéma d'exécution des scripts</text>
+<text x="1100" y="80" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" fill="#CBD5E1" text-anchor="middle">Pipeline Bronze / Silver / Gold + Data Quality "as code"</text>
+<rect x="60" y="91" width="520" height="4" rx="2" fill="#60A5FA"/>
+<rect x="580" y="91" width="520" height="4" rx="2" fill="#F59E0B"/>
+<rect x="1100" y="91" width="520" height="4" rx="2" fill="#34D399"/>
+<rect x="1620" y="91" width="520" height="4" rx="2" fill="#A855F7"/>
+<rect x="40" y="110" width="1040" height="300" rx="16" fill="#EFF6FF" stroke="#60A5FA" stroke-width="2.5"/>
+<text x="60" y="143" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#1D4ED8" text-anchor="start">PHASE 1 · Démarrage de la stack (manuel)</text>
+<rect x="1120" y="110" width="1040" height="300" rx="16" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2.5"/>
+<text x="1140" y="143" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#B45309" text-anchor="start">PHASE 0 · Préparation des données (manuel)</text>
+<rect x="40" y="460" width="1460" height="1230" rx="16" fill="#F0FDF4" stroke="#34D399" stroke-width="2.5"/>
+<text x="60" y="493" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#047857" text-anchor="start">PHASE 2 · DAG Airflow "lakehouse_pipeline" (9 tâches)</text>
+<rect x="1540" y="790" width="450" height="890" rx="16" fill="#FEFCE8" stroke="#CA8A04" stroke-width="2.5"/>
+<text x="1560" y="823" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#92400E" text-anchor="start">MinIO · s3a://lakehouse/</text>
+<rect x="40" y="1750" width="2120" height="560" rx="16" fill="#FAF5FF" stroke="#A855F7" stroke-width="2.5"/>
+<text x="60" y="1783" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#7E22CE" text-anchor="start">PHASE 3 · Restitution BI (manuel, après le DAG)</text>
+<path d="M 260,257 L 300,257" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 650,257 L 690,257" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 840,245 L 860,245 L 860,195 L 880,195" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 840,269 L 860,269 L 860,325 L 880,325" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 475,304 L 475,505 L 1110,505 L 1110,556" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<text x="790" y="494" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="12.5" fill="#334155" text-anchor="middle">Airflow : déclenchement du DAG</text>
+<path d="M 1490,207 L 1640,207" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1490,331 L 1640,331" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1840,250 L 1840,438 L 1410,438 L 1410,814 L 1340,814" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1840,374 L 1840,452 L 1462,452 L 1462,834 L 1340,834" fill="none" stroke="#EA580C" stroke-width="2.2" stroke-dasharray="3 5" marker-end="url(#aO)" stroke-linejoin="round"/>
+<text x="1478" y="640" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="12" font-style="italic" fill="#C2410C" text-anchor="start">data_subdir =</text>
+<text x="1478" y="660" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="12" font-style="italic" fill="#C2410C" text-anchor="start">corrupted_exp/&lt;type&gt;</text>
+<path d="M 1110,620 L 1110,676" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1110,740 L 1110,796" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1110,860 L 1110,916" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1110,980 L 1110,1036" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1110,1100 L 1110,1156" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1110,1220 L 1110,1276" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 925,1340 L 925,1396" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1270,1340 L 1270,1396" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 880,948 L 580,948 L 580,1078 L 480,1078" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 880,1068 L 620,1068 L 620,1102 L 480,1102" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 880,1188 L 660,1188 L 660,1126 L 480,1126" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 880,1308 L 610,1308 L 610,1150 L 480,1150" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 880,588 L 90,588 L 90,1612 L 120,1612" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 880,708 L 108,708 L 108,1588 L 120,1588" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 780,1464 L 780,1600 L 480,1600" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 300,1160 L 300,1372 L 916,1372 A 9,9 0 0 1 934,1372 L 1240,1372 L 1240,1396" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1390,1464 L 1390,1560 L 1580,1560" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1340,852 L 1445,852 L 1445,874 L 1580,874" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1580,910 L 1470,910 L 1470,948 L 1340,948" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1765,930 L 1765,1006 L 1290,1006 L 1290,1036" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1340,1068 L 1460,1068 L 1460,1112 L 1580,1112" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1580,1144 L 1470,1144 L 1470,1188 L 1340,1188" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1765,1160 L 1765,1234 L 1290,1234 L 1290,1276" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1340,1308 L 1580,1308" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1950,1308 L 2020,1308 L 2020,1916" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 120,1108 L 116,1108 A 17,17 0 0 0 82,1108 L 64,1108 L 64,1880 L 180,1880 L 180,1916" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 300,1644 L 300,1916" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 510,1876 L 510,1896 L 430,1896 L 430,1916" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 610,1876 L 610,1896 L 810,1896 L 810,1916" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1590,1876 L 1590,1896 L 1390,1896 L 1390,1916" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1690,1876 L 1690,1896 L 1870,1896 L 1870,1916" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 330,1976 L 330,2096 L 880,2096" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 1870,1976 L 1870,2096 L 1320,2096" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 940,1976 L 940,2206" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1260,1976 L 1260,2206" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<path d="M 1100,2140 L 1100,2206" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<rect x="80" y="225" width="180" height="64" rx="10" fill="#FDE68A" stroke="#92400E" stroke-width="2"/>
+<text x="170.0" y="253.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#92400E" text-anchor="middle">make up</text>
+<text x="170.0" y="272.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">docker compose up -d</text>
+<rect x="300" y="210" width="350" height="94" rx="10" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>
+<text x="475.0" y="245.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#475569" text-anchor="middle">Services Docker</text>
+<text x="475.0" y="263.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">MinIO · Spark master/worker · Airflow</text>
+<text x="475.0" y="279.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">PostgreSQL · Superset</text>
+<rect x="690" y="225" width="150" height="64" rx="10" fill="#FDE68A" stroke="#92400E" stroke-width="2"/>
+<text x="765.0" y="262.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#92400E" text-anchor="middle">make init</text>
+<rect x="880" y="160" width="200" height="70" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="980.0" y="191.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">init_superset.sh</text>
+<text x="980.0" y="210.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">db upgrade + admin</text>
+<rect x="880" y="290" width="200" height="70" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="980.0" y="321.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">init_minio.sh</text>
+<text x="980.0" y="340.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">bucket + préfixes</text>
+<rect x="1160" y="176" width="330" height="62" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="1325.0" y="212.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">scripts/generate_data.py</text>
+<path d="M 1640,180 A 200.0,12 0 0 0 2040,180 L 2040,238 A 200.0,12 0 0 1 1640,238 Z" fill="#E4E4E7" stroke="#52525B" stroke-width="2"/>
+<path d="M 1640,180 A 200.0,12 0 0 1 2040,180" fill="none" stroke="#52525B" stroke-width="2"/>
+<text x="1840.0" y="213.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#52525B" text-anchor="middle">data/generated/</text>
+<text x="1840.0" y="232.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">source_a · source_b · source_c</text>
+<rect x="1160" y="300" width="330" height="62" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="1325.0" y="327.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">scripts/inject_corruptions.py</text>
+<text x="1325.0" y="346.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">(optionnel)</text>
+<path d="M 1640,304 A 200.0,12 0 0 0 2040,304 L 2040,362 A 200.0,12 0 0 1 1640,362 Z" fill="#E4E4E7" stroke="#52525B" stroke-width="2"/>
+<path d="M 1640,304 A 200.0,12 0 0 1 2040,304" fill="none" stroke="#52525B" stroke-width="2"/>
+<text x="1840.0" y="337.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#52525B" text-anchor="middle">data/corrupted_exp/&lt;type&gt;/</text>
+<text x="1840.0" y="356.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">+ manifest JSONL</text>
+<rect x="880" y="556" width="460" height="64" rx="10" fill="#BFDBFE" stroke="#1E40AF" stroke-width="2"/>
+<text x="1110.0" y="584.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1E40AF" text-anchor="middle">1. init_audit_runs</text>
+<text x="1110.0" y="603.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">PythonOperator</text>
+<rect x="880" y="676" width="460" height="64" rx="10" fill="#BFDBFE" stroke="#1E40AF" stroke-width="2"/>
+<text x="1110.0" y="704.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#1E40AF" text-anchor="middle">2. register_run_start</text>
+<text x="1110.0" y="723.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">PythonOperator</text>
+<rect x="880" y="796" width="460" height="64" rx="10" fill="#BBF7D0" stroke="#166534" stroke-width="2"/>
+<text x="1110.0" y="824.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#166534" text-anchor="middle">3. ingest_bronze</text>
+<text x="1110.0" y="843.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Bash → spark-submit ingest_bronze.py</text>
+<rect x="880" y="916" width="460" height="64" rx="10" fill="#99F6E4" stroke="#0F766E" stroke-width="2"/>
+<text x="1110.0" y="944.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0F766E" text-anchor="middle">4. qg_bronze</text>
+<text x="1110.0" y="963.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Bash → validate_bronze.py</text>
+<rect x="880" y="1036" width="460" height="64" rx="10" fill="#BBF7D0" stroke="#166534" stroke-width="2"/>
+<text x="1110.0" y="1064.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#166534" text-anchor="middle">5. transform_silver</text>
+<text x="1110.0" y="1083.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Bash → spark-submit transform_silver.py</text>
+<rect x="880" y="1156" width="460" height="64" rx="10" fill="#99F6E4" stroke="#0F766E" stroke-width="2"/>
+<text x="1110.0" y="1184.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0F766E" text-anchor="middle">6. qg_silver</text>
+<text x="1110.0" y="1203.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Bash → validate_silver.py</text>
+<rect x="880" y="1276" width="460" height="64" rx="10" fill="#BBF7D0" stroke="#166534" stroke-width="2"/>
+<text x="1110.0" y="1304.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#166534" text-anchor="middle">7. aggregate_gold</text>
+<text x="1110.0" y="1323.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Bash → spark-submit aggregate_gold.py</text>
+<rect x="590" y="1396" width="380" height="68" rx="10" fill="#BFDBFE" stroke="#1E40AF" stroke-width="2"/>
+<text x="780.0" y="1426.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#1E40AF" text-anchor="middle">8. register_run_end</text>
+<text x="780.0" y="1445.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">PythonOperator · trigger_rule = all_done</text>
+<rect x="1115" y="1396" width="375" height="68" rx="10" fill="#BBF7D0" stroke="#166534" stroke-width="2"/>
+<text x="1302.5" y="1426.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#166534" text-anchor="middle">9. upload_qg_reports</text>
+<text x="1302.5" y="1445.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Bash → upload_reports_minio.py · all_done</text>
+<path d="M 120,1068 A 180.0,12 0 0 0 480,1068 L 480,1148 A 180.0,12 0 0 1 120,1148 Z" fill="#E4E4E7" stroke="#52525B" stroke-width="2"/>
+<path d="M 120,1068 A 180.0,12 0 0 1 480,1068" fill="none" stroke="#52525B" stroke-width="2"/>
+<text x="300.0" y="1104.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#52525B" text-anchor="middle">./reports → /opt/reports</text>
+<text x="300.0" y="1122.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">bronze_report_* · silver_report_*</text>
+<text x="300.0" y="1138.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">silver_counts_* · gold_counts_*</text>
+<path d="M 120,1568 A 180.0,12 0 0 0 480,1568 L 480,1632 A 180.0,12 0 0 1 120,1632 Z" fill="#BAE6FD" stroke="#075985" stroke-width="2"/>
+<path d="M 120,1568 A 180.0,12 0 0 1 480,1568" fill="none" stroke="#075985" stroke-width="2"/>
+<text x="300.0" y="1604.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#075985" text-anchor="middle">PostgreSQL</text>
+<text x="300.0" y="1623.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">table audit_runs</text>
+<path d="M 1580,868 A 185.0,12 0 0 0 1950,868 L 1950,908 A 185.0,12 0 0 1 1580,908 Z" fill="#FEF08A" stroke="#854D0E" stroke-width="2"/>
+<path d="M 1580,868 A 185.0,12 0 0 1 1950,868" fill="none" stroke="#854D0E" stroke-width="2"/>
+<text x="1765.0" y="901.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#854D0E" text-anchor="middle">bronze/</text>
+<path d="M 1580,1108 A 185.0,12 0 0 0 1950,1108 L 1950,1148 A 185.0,12 0 0 1 1580,1148 Z" fill="#FEF08A" stroke="#854D0E" stroke-width="2"/>
+<path d="M 1580,1108 A 185.0,12 0 0 1 1950,1108" fill="none" stroke="#854D0E" stroke-width="2"/>
+<text x="1765.0" y="1141.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#854D0E" text-anchor="middle">silver/</text>
+<path d="M 1580,1270 A 185.0,12 0 0 0 1950,1270 L 1950,1346 A 185.0,12 0 0 1 1580,1346 Z" fill="#FEF08A" stroke="#854D0E" stroke-width="2"/>
+<path d="M 1580,1270 A 185.0,12 0 0 1 1950,1270" fill="none" stroke="#854D0E" stroke-width="2"/>
+<text x="1765.0" y="1304.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#854D0E" text-anchor="middle">gold/</text>
+<text x="1765.0" y="1322.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">fact_transactions · fact_evenements</text>
+<text x="1765.0" y="1338.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">dim_produit · dim_client</text>
+<path d="M 1580,1548 A 185.0,12 0 0 0 1950,1548 L 1950,1588 A 185.0,12 0 0 1 1580,1588 Z" fill="#FEF08A" stroke="#854D0E" stroke-width="2"/>
+<path d="M 1580,1548 A 185.0,12 0 0 1 1950,1548" fill="none" stroke="#854D0E" stroke-width="2"/>
+<text x="1765.0" y="1581.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#854D0E" text-anchor="middle">quality_reports/</text>
+<rect x="440" y="1820" width="240" height="56" rx="10" fill="#FDE68A" stroke="#92400E" stroke-width="2"/>
+<text x="560.0" y="1853.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#92400E" text-anchor="middle">make kpi-qualite</text>
+<rect x="1520" y="1820" width="240" height="56" rx="10" fill="#FDE68A" stroke="#92400E" stroke-width="2"/>
+<text x="1640.0" y="1853.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#92400E" text-anchor="middle">make kpi-metier</text>
+<rect x="120" y="1916" width="420" height="60" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="330.0" y="1951.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">export_quality_to_postgres.py</text>
+<rect x="600" y="1916" width="420" height="60" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="810.0" y="1951.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">setup_superset_kpi_qualite.py</text>
+<rect x="1180" y="1916" width="420" height="60" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="1390.0" y="1951.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">setup_superset_kpi_metier.py</text>
+<rect x="1660" y="1916" width="420" height="60" rx="10" fill="#DDD6FE" stroke="#5B21B6" stroke-width="2"/>
+<text x="1870.0" y="1951.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#5B21B6" text-anchor="middle">export_gold_to_postgres.py</text>
+<path d="M 880,2058 A 220.0,12 0 0 0 1320,2058 L 1320,2128 A 220.0,12 0 0 1 880,2128 Z" fill="#BAE6FD" stroke="#075985" stroke-width="2"/>
+<path d="M 880,2058 A 220.0,12 0 0 1 1320,2058" fill="none" stroke="#075985" stroke-width="2"/>
+<text x="1100.0" y="2097.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#075985" text-anchor="middle">PostgreSQL · schéma gold</text>
+<text x="1100.0" y="2116.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">fact_* / dim_* + qa_*</text>
+<rect x="840" y="2206" width="520" height="66" rx="10" fill="#FBCFE8" stroke="#9D174D" stroke-width="2"/>
+<text x="1100.0" y="2235.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#9D174D" text-anchor="middle">Superset</text>
+<text x="1100.0" y="2254.0" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Dashboards KPI métier + KPI qualité</text>
+<rect x="40" y="2360" width="2120" height="310" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+<text x="60" y="2398" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#374151" text-anchor="start">Légende</text>
+<path d="M 80,2445 L 240,2445" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#aC)" stroke-linejoin="round"/>
+<text x="262" y="2450" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">Enchaînement / ordre d'exécution</text>
+<path d="M 80,2497 L 240,2497" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<text x="262" y="2502" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">Flux de données (la flèche suit la donnée)</text>
+<path d="M 80,2549 L 240,2549" fill="none" stroke="#EA580C" stroke-width="2.2" stroke-dasharray="3 5" marker-end="url(#aO)" stroke-linejoin="round"/>
+<text x="262" y="2554" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">Injection optionnelle de données corrompues</text>
+<path d="M 80,2601 L 151,2601 A 9,9 0 0 1 169,2601 L 240,2601" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-dasharray="8 6" marker-end="url(#aD)" stroke-linejoin="round"/>
+<path d="M 160,2580 L 160,2622" fill="none" stroke="#94A3B8" stroke-width="2"/>
+<text x="262" y="2606" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">Pont : croisement sans lien entre les flux</text>
+<rect x="920" y="2418" width="40" height="26" rx="6" fill="#FDE68A" stroke="#92400E" stroke-width="1.8"/>
+<text x="974" y="2436" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">commande manuelle (make)</text>
+<rect x="920" y="2472" width="40" height="26" rx="6" fill="#BFDBFE" stroke="#1E40AF" stroke-width="1.8"/>
+<text x="974" y="2490" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">tâche Airflow (PythonOperator)</text>
+<rect x="920" y="2526" width="40" height="26" rx="6" fill="#BBF7D0" stroke="#166534" stroke-width="1.8"/>
+<text x="974" y="2544" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">tâche Spark (BashOperator)</text>
+<rect x="920" y="2580" width="40" height="26" rx="6" fill="#99F6E4" stroke="#0F766E" stroke-width="1.8"/>
+<text x="974" y="2598" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">quality gate (validation QG)</text>
+<rect x="1560" y="2418" width="40" height="26" rx="6" fill="#DDD6FE" stroke="#5B21B6" stroke-width="1.8"/>
+<text x="1614" y="2436" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">script Python / shell</text>
+<path d="M 1560,2478 A 20,6 0 0 0 1600,2478 L 1600,2492 A 20,6 0 0 1 1560,2492 Z" fill="#FEF08A" stroke="#854D0E" stroke-width="1.8"/>
+<path d="M 1560,2478 A 20,6 0 0 1 1600,2478" fill="none" stroke="#854D0E" stroke-width="1.8"/>
+<text x="1614" y="2490" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">stockage MinIO (S3A)</text>
+<path d="M 1560,2532 A 20,6 0 0 0 1600,2532 L 1600,2546 A 20,6 0 0 1 1560,2546 Z" fill="#BAE6FD" stroke="#075985" stroke-width="1.8"/>
+<path d="M 1560,2532 A 20,6 0 0 1 1600,2532" fill="none" stroke="#075985" stroke-width="1.8"/>
+<text x="1614" y="2544" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">PostgreSQL</text>
+<path d="M 1560,2586 A 20,6 0 0 0 1600,2586 L 1600,2600 A 20,6 0 0 1 1560,2600 Z" fill="#E4E4E7" stroke="#52525B" stroke-width="1.8"/>
+<path d="M 1560,2586 A 20,6 0 0 1 1600,2586" fill="none" stroke="#52525B" stroke-width="1.8"/>
+<text x="1614" y="2598" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#374151" text-anchor="start">volume local (fichiers)</text>
+</svg>

@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : contracts/silver/source_c.yaml
+# Rôle : Contrat de données Silver de la source C (référentiel produit, cible des clés étrangères).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Non applicable (chargé par le quality gate Silver).
+# =====================================================================
+
 # =============================================================================
 # Contrat de donnees Silver - Source C (Catalogue produits SCD2 nettoye)
 # Couche : Silver

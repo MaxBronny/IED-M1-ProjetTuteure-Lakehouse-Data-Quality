@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/validate_bronze.py
+# Rôle : Moteur du quality gate Bronze : évalue les suites Great Expectations sur les sources et produit un rapport JSON/HTML.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make validate-bronze
+# =====================================================================
+
 """Validation Bronze — execute les expectations sur les donnees generees.
 
 Ce script charge les trois suites d'expectations Bronze definies dans

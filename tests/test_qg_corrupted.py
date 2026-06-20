@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : tests/test_qg_corrupted.py
+# Rôle : Test de validation : vérifie que le quality gate Bronze bloque le pipeline sur des données corrompues (colonne supprimée).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make test-qg-corrupted
+# =====================================================================
+
 """Test du Quality Gate Bronze avec des donnees volontairement corrompues.
 
 Ce script cree un jeu de donnees corrompu pour la source A (colonne
@@ -13,8 +24,8 @@ Usage
 -----
 ::
 
-    python scripts/test_qg_corrupted.py [--data-dir data/generated] \
-                                        [--ge-dir great_expectations]
+    python tests/test_qg_corrupted.py [--data-dir data/generated] \
+                                      [--ge-dir great_expectations]
 
 Le repertoire temporaire ``data/corrupted/`` est cree puis nettoye
 automatiquement.

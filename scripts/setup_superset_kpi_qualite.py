@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/setup_superset_kpi_qualite.py
+# Rôle : Configure Superset (datasets et charts) pour le dashboard KPI qualité via l'API REST.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make setup-superset-qa
+# =====================================================================
+
 """Configure Superset pour le dashboard KPI qualite (S6).
 
 Reutilise la connexion DB "Gold (PostgreSQL)" creee par le dashboard
@@ -12,9 +23,9 @@ Cinq charts sont crees et rassembles dans le dashboard "KPI qualite" :
 
   1. Fraicheur du pipeline           (big_number_total, audit_runs)
   2. Volume ingere par jour          (echarts_timeseries_bar, audit_runs)
-  3. Taux de completude par source   (dist_bar, qa_source_volumes)
-  4. Taux de duplicats par source    (dist_bar, qa_source_volumes)
-  5. Taux d'echec par couche/source  (dist_bar stacked, qa_checks)
+  3. Taux de completude par source   (echarts_timeseries_bar, qa_source_volumes)
+  4. Taux de duplicats par source    (echarts_timeseries_bar, qa_source_volumes)
+  5. Taux d'echec par couche/source  (echarts_timeseries_bar groupe par layer, qa_checks)
 
 Pre-requis :
   - ``make kpi-metier`` a deja ete execute (DB connection "Gold (PostgreSQL)"
@@ -334,9 +345,10 @@ def build_chart_completude() -> tuple[dict, dict]:
     m = _metric_simple("completeness_rate", "AVG", "Taux de completude",
                        "DOUBLE PRECISION")
     params = {
-        "viz_type": "dist_bar",
-        "groupby": ["source"],
+        "viz_type": "echarts_timeseries_bar",
+        "x_axis": "source",
         "metrics": [m],
+        "groupby": [],
         "adhoc_filters": [],
         "time_range": "No filter",
         "row_limit": 100,
@@ -345,7 +357,8 @@ def build_chart_completude() -> tuple[dict, dict]:
     }
     q = {
         **_base_query(),
-        "columns": ["source"],
+        "columns": [{"columnType": "BASE_AXIS", "sqlExpression": "source",
+                     "label": "source", "expressionType": "SQL"}],
         "metrics": [m],
         "orderby": [[m, False]],
         "row_limit": 100,
@@ -357,9 +370,10 @@ def build_chart_duplicats() -> tuple[dict, dict]:
     m = _metric_simple("duplicate_rate", "AVG", "Taux de duplicats",
                        "DOUBLE PRECISION")
     params = {
-        "viz_type": "dist_bar",
-        "groupby": ["source"],
+        "viz_type": "echarts_timeseries_bar",
+        "x_axis": "source",
         "metrics": [m],
+        "groupby": [],
         "adhoc_filters": [],
         "time_range": "No filter",
         "row_limit": 100,
@@ -368,7 +382,8 @@ def build_chart_duplicats() -> tuple[dict, dict]:
     }
     q = {
         **_base_query(),
-        "columns": ["source"],
+        "columns": [{"columnType": "BASE_AXIS", "sqlExpression": "source",
+                     "label": "source", "expressionType": "SQL"}],
         "metrics": [m],
         "orderby": [[m, True]],
         "row_limit": 100,
@@ -380,20 +395,21 @@ def build_chart_failure_rate() -> tuple[dict, dict]:
     m = _metric_simple("failure_rate", "AVG", "Taux d'echec",
                        "DOUBLE PRECISION")
     params = {
-        "viz_type": "dist_bar",
-        "groupby": ["source"],
-        "columns": ["layer"],  # series
+        "viz_type": "echarts_timeseries_bar",
+        "x_axis": "source",
+        "groupby": ["layer"],  # series (une barre par couche, groupees par source)
         "metrics": [m],
         "adhoc_filters": [],
         "time_range": "No filter",
         "row_limit": 100,
         "y_axis_format": ".2%",
         "show_legend": True,
-        "bar_stacked": False,
+        "stack": None,
     }
     q = {
         **_base_query(),
-        "columns": ["source", "layer"],
+        "columns": [{"columnType": "BASE_AXIS", "sqlExpression": "source",
+                     "label": "source", "expressionType": "SQL"}, "layer"],
         "metrics": [m],
         "orderby": [[m, True]],
         "row_limit": 100,
@@ -473,11 +489,11 @@ def main() -> int:
     p, q = build_chart_volumes_par_jour()
     id_vol = client.ensure_chart(CHART_VOLUMES, ds_audit, "echarts_timeseries_bar", p, q)
     p, q = build_chart_completude()
-    id_compl = client.ensure_chart(CHART_COMPLETENESS, ds_volumes, "dist_bar", p, q)
+    id_compl = client.ensure_chart(CHART_COMPLETENESS, ds_volumes, "echarts_timeseries_bar", p, q)
     p, q = build_chart_duplicats()
-    id_dup = client.ensure_chart(CHART_DUPLICATES, ds_volumes, "dist_bar", p, q)
+    id_dup = client.ensure_chart(CHART_DUPLICATES, ds_volumes, "echarts_timeseries_bar", p, q)
     p, q = build_chart_failure_rate()
-    id_fail = client.ensure_chart(CHART_FAILURE, ds_checks, "dist_bar", p, q)
+    id_fail = client.ensure_chart(CHART_FAILURE, ds_checks, "echarts_timeseries_bar", p, q)
 
     chart_ids = {
         CHART_FRESH: id_fresh,

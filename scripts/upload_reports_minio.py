@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/upload_reports_minio.py
+# Rôle : Téléverse les rapports des quality gates vers le bucket MinIO (préfixe quality_reports).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make upload-reports
+# =====================================================================
+
 """Upload des rapports de qualite vers MinIO (s3a://lakehouse/quality_reports/).
 
 Ce script uploade les fichiers de rapports (JSON et HTML) generes par

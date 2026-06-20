@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : airflow/dags/lakehouse_pipeline.py
+# Rôle : DAG Airflow orchestrant le pipeline Bronze -> Silver -> Gold avec quality gates et journalisation dans audit_runs.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Déployé dans Airflow et déclenché par l'ordonnanceur ou l'interface web ; non exécuté directement.
+# =====================================================================
+
 """DAG Airflow - Pipeline Lakehouse Bronze + Silver + Gold + Audit.
 
 Pipeline S5 complet : ingestion Bronze, quality gate Bronze, transformation

@@ -78,3 +78,5 @@ triggered_at_utc,corruption_type,config,enable_quality_gates,data_subdir,run_id,
 20260428T173549Z,impossible_value,governed,true,corrupted_exp/impossible_value,medium,0.02,42,exp__impossible_value__governed__20260428T173549Z,failed,data/corrupted_exp/impossible_value,data/corrupted_exp/impossible_value/_manifest.jsonl
 20260428T174321Z,invalid_type,baseline,false,corrupted_exp/invalid_type,medium,0.02,42,exp__invalid_type__baseline__20260428T174321Z,success,data/corrupted_exp/invalid_type,data/corrupted_exp/invalid_type/_manifest.jsonl
 20260428T181657Z,invalid_type,governed,true,corrupted_exp/invalid_type,medium,0.02,42,exp__invalid_type__governed__20260428T181657Z,failed,data/corrupted_exp/invalid_type,data/corrupted_exp/invalid_type/_manifest.jsonl
+20260607T091533Z,null_spike,governed,true,corrupted_exp/null_spike,medium,0.02,42,exp__null_spike__governed__20260607T091533Z,failed,data/corrupted_exp/null_spike,data/corrupted_exp/null_spike/_manifest.jsonl
+20260607T094534Z,outlier,governed,true,corrupted_exp/outlier,medium,0.02,42,exp__outlier__governed__20260607T094534Z,timeout,data/corrupted_exp/outlier,data/corrupted_exp/outlier/_manifest.jsonl

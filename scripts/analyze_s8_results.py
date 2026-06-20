@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/analyze_s8_results.py
+# Rôle : Analyse quantitative des résultats expérimentaux : métriques par type, synthèse CSV et figures matplotlib.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : python3 scripts/analyze_s8_results.py
+# =====================================================================
+
 """Analyse S8 des resultats experimentaux.
 
 Calcule les metriques de detection, l'ecart relatif des KPI metier

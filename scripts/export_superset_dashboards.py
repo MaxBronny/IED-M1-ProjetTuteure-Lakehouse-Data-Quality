@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/export_superset_dashboards.py
+# Rôle : Exporte les dashboards Superset au format ZIP versionnable (métadonnées, datasets et charts).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make export-dashboards
+# =====================================================================
+
 """Exporte les dashboards Superset versionnables dans superset/dashboards/.
 
 Utilise l'endpoint ``GET /api/v1/dashboard/export/?q=!(<id1>,<id2>,...)``

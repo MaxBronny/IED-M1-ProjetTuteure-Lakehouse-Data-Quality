@@ -1,4 +1,15 @@
 # =====================================================================
+# Nom : docker-compose.yml
+# Rôle : Définition de la stack Docker du projet : MinIO, Spark, Airflow, PostgreSQL et Superset.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : docker compose up -d (ou make up)
+# =====================================================================
+
+# =====================================================================
 # docker-compose.yml - Lakehouse Bronze/Silver/Gold + Data Quality
 # Version initiale (MVP v1) - environnement local mono-machine
 #
@@ -245,7 +256,10 @@ services:
   # une fois apres le premier demarrage (voir en-tete du fichier).
   # -------------------------------------------------------------------
   superset:
-    image: apache/superset:latest
+    build:
+      context: docker/superset
+      dockerfile: Dockerfile
+    image: lakehouse-superset:latest
     container_name: lakehouse_superset
     restart: unless-stopped
     depends_on:

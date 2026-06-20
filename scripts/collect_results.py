@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/collect_results.py
+# Rôle : Collecte et agrège les runs expérimentaux dans experiments/results.csv.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : python3 scripts/collect_results.py
+# =====================================================================
+
 """Collecte post-hoc des metriques d'experimentation S7.
 
 Ce script agrege, pour chaque run experimental ``exp__*`` (declenche par

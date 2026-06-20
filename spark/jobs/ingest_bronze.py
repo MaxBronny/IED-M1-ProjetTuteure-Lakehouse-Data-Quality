@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : spark/jobs/ingest_bronze.py
+# Rôle : Job PySpark d'ingestion Bronze : charge les trois sources vers s3a://lakehouse/bronze/ en conservant le format d'origine.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make ingest (spark-submit dans le conteneur spark-master) ; aussi déclenché par le DAG Airflow.
+# =====================================================================
+
 """Job PySpark d'ingestion Bronze des trois sources heterogenes du Lakehouse.
 
 Ce job lit les fichiers produits par ``scripts/generate_data.py`` depuis le

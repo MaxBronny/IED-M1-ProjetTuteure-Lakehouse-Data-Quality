@@ -75,7 +75,7 @@ le protocole expérimental et l'analyse critique (chapitres 4 à 6).
 | Apache Airflow | Orchestration du pipeline | `apache/airflow:2.9.3` |
 | PostgreSQL | Métadonnées Airflow + table `audit_runs` + tables `gold.*` | `postgres:15` |
 | Great Expectations | Tests qualité "as code" (suites JSON) | via `scripts/validate_*.py` |
-| Apache Superset | Dashboards KPI métier et KPI qualité | `apache/superset:latest` |
+| Apache Superset | Dashboards KPI métier et KPI qualité | image custom `lakehouse-superset:latest` (base `apache/superset:latest` + driver `psycopg2`, voir `docker/superset/Dockerfile`) |
 | Docker Compose | Infrastructure locale | v2 |
 
 ## Architecture et pipeline de données
@@ -134,8 +134,8 @@ est garantie même en cas d'échec d'une étape, grâce à l'UPSERT de
 `register_run_end` et à son `trigger_rule='all_done'` (comportement
 vérifié par `make test-audit-runs-failure`).
 
-Les KPI métier produits en Gold sont figés et documentés dans
-[`docs/kpis_gold.md`](docs/kpis_gold.md).
+Les KPI métier et qualité produits en Gold sont figés et documentés dans
+la section « KPI de la couche Gold » plus bas dans ce README.
 
 ## État d'avancement
 
@@ -197,9 +197,9 @@ semaines S8 à S10 sont en attente.
 - **Export versionné des dashboards**. `make export-dashboards`
   produit `superset/dashboards/kpi_metier.zip` (format natif
   Superset 6, auto-suffisant) et `superset/dashboards/kpi_qualite.zip`.
-  Procédure de réimport documentée dans
-  [`superset/dashboards/README.md`](superset/dashboards/README.md).
-- **Test d'intégration bout-en-bout** (`scripts/test_e2e_pipeline.py`,
+  Réimport via l'UI Superset (Settings -> Import dashboards) ou l'API ;
+  les ZIP embarquent métadonnées, datasets et charts.
+- **Test d'intégration bout-en-bout** (`tests/test_e2e_pipeline.py`,
   cible `make test-e2e`). Deux modes : `check-only` (valide le dernier
   run existant + les KPI Superset sans rien déclencher) et `--trigger`
   (déclenche un run Airflow, attend son succès, réexporte Gold vers
@@ -209,7 +209,7 @@ semaines S8 à S10 sont en attente.
   via matplotlib si Superset est indisponible. Lit directement
   `gold.fact_transactions` dans PostgreSQL, donc autonome vis-à-vis
   de Superset.
-- **Réconciliation des KPI** (`scripts/test_kpi_metier_values.py`,
+- **Réconciliation des KPI** (`tests/test_kpi_metier_values.py`,
   cible `make test-kpi-values`). Compare pour chaque KPI deux sources
   de vérité indépendantes : la valeur servie par Superset, et la
   valeur recalculée en direct sur les Parquet Gold dans MinIO via
@@ -249,8 +249,8 @@ semaines S8 à S10 sont en attente.
   inter-runs des couches MinIO, OOM séquentiel, écrasement de schéma
   `metadata` par Spark JSON, intolérance aux types incompatibles dans
   `validate_bronze`, parsing pyarrow strict sur JSONL hétérogène). Le
-  journal complet, avec les fixes appliqués, est consigné dans
-  [`experiments/REMEDIATION_S7_CAMPAIGN.md`](experiments/REMEDIATION_S7_CAMPAIGN.md).
+  journal détaillé des six campagnes et des fixes appliqués est repris
+  dans le chapitre 5 du mémoire.
 - **Fixes pipeline issus de la campagne**.
   `spark/jobs/transform_silver.py` rend l'extraction de `metadata`
   défensive (vérification `StructType` avant accès, fallback sur
@@ -276,11 +276,11 @@ et le chapitre conclusion restent à faire.
   injectée, pas un effet de bord), volume de violations critiques
   rapportées, écart relatif des KPI métier baseline vs run de
   référence, durée relative governed vs baseline. Produit
-  `experiments/analysis/metrics_summary.csv` (33 colonnes par type),
-  `experiments/analysis/detection_analysis.md` (analyse cas par
-  cas), et 4 graphiques dans `experiments/figures/`
+  `experiments/analysis/metrics_summary.csv` (33 colonnes par type)
+  et 4 graphiques dans `experiments/figures/`
   (`detection_per_type.png`, `kpi_delta_baseline.png`,
-  `duration_compare.png`, `violations_count.png`).
+  `duration_compare.png`, `violations_count.png`). L'analyse cas par
+  cas des 7 types est développée dans le chapitre 5 du mémoire.
 - **Corrections mineures du pipeline post-analyse** (4 fixes
   ciblés). `scripts/validate_bronze.py` : (1) la branche datetime de
   `expect_column_values_to_be_between` accumule maintenant les
@@ -314,9 +314,8 @@ et le chapitre conclusion restent à faire.
   `excess_silver_dropped_dedup_a = 44 853` (= manifest exact). Le
   bilan détaillé, les trois statuts possibles d'une corruption
   (détectée par QG, corrigée silencieusement, non détectée), et
-  la décision Option A retenue pour `late_data` sont consignés
-  dans
-  [`experiments/analysis/pipeline_minor_fixes.md`](experiments/analysis/pipeline_minor_fixes.md).
+  la décision Option A retenue pour `late_data` sont développés dans
+  le chapitre 5 du mémoire.
 
 ### S8 (à faire) à S10
 
@@ -362,9 +361,8 @@ nécessaires pour exécuter le DAG Airflow complet ou les cibles S6.
   sources Bronze validées ensemble) ; un fichier
   `docker-compose.override.yml` non versionné permet de porter la
   limite à `48g` pour les machines disposant d'au moins 48 Go de
-  RAM disponible. Voir
-  [`experiments/REMEDIATION_S7_CAMPAIGN.md`](experiments/REMEDIATION_S7_CAMPAIGN.md)
-  pour les détails.
+  RAM disponible. Voir le chapitre 5 du mémoire pour le détail des
+  campagnes expérimentales.
 - **Dépendances Python des scripts hôte**. Les cibles `make
   validate-bronze`, `make test-qg-silver-differential` et plusieurs
   scripts S6 s'exécutent depuis l'hôte et utilisent
@@ -435,6 +433,38 @@ python3 -m venv .venv
 Le paramètre `--scale` contrôle le facteur d'augmentation
 (`1` -> environ 430 Mo, `20` -> environ 8,5 Go). Les fichiers générés
 sont écrits dans `data/generated/`, ignoré par Git.
+
+### Reproduction depuis zéro (récapitulatif)
+
+Du dépôt cloné aux dashboards, en 6 étapes. Il n'existe pas de cible
+`make all` : la stack doit être prête avant la génération des données, le
+pipeline passe par Airflow (30 à 60 min selon `--scale`) et les dashboards
+supposent la couche Gold déjà produite.
+
+```bash
+# 1. Configuration (une seule fois)
+cp .env.example .env
+
+# 2. Stack Docker
+make up && make init
+
+# 3. Données (depuis l'hôte)
+python3 -m venv .venv
+.venv/bin/pip install -r scripts/requirements.txt
+.venv/bin/python scripts/generate_data.py --scale 1 --seed 42
+
+# 4. Pipeline complet : déclencher le DAG lakehouse_pipeline depuis
+#    http://localhost:8082 (recommandé), puis attendre la fin du run
+
+# 5. Dashboards (une fois le DAG en succès)
+make kpi-metier && make kpi-qualite
+
+# 6. Validation (optionnel)
+make test-e2e
+```
+
+Arrêt sans perte de données : `make down` (volumes préservés).
+Réinitialisation complète : `make clean` (supprime les volumes nommés).
 
 ## Commandes Make disponibles
 
@@ -545,6 +575,103 @@ directement `gold.fact_transactions` dans PostgreSQL. Cette cible est
 là pour ne pas perdre la capacité de démonstration si Superset est
 cassé le jour de la soutenance.
 
+## KPI de la couche Gold
+
+Cette section fige les KPI et attributs réellement produits par
+`spark/jobs/aggregate_gold.py` et écrits sous `s3a://lakehouse/gold/`
+(Parquet, écriture `overwrite` en `partitionOverwriteMode=dynamic`,
+rejouable). Ce sont les indicateurs mesurés lors du protocole expérimental
+S7 (baseline sans quality gate vs pipeline gouverné) ; leur sens métier est
+figé depuis S5. Les volumes par run sont écrits dans
+`reports/gold_counts_<run_id>.json` puis agrégés dans `audit_runs.gold_rows`.
+
+### `fact_transactions` — agrégats commerciaux
+
+Chemin `s3a://lakehouse/gold/fact_transactions/`, partitionné `year/month`.
+Grain : une ligne par `(date, category, region)` — `date` =
+`to_date(order_purchase_timestamp)`, `category` = `category_name_english`
+(fallback `"unknown"`), `region` = `customer_state` (fallback `"UNK"`).
+
+| Colonne | Type | Définition métier | Expression PySpark |
+|---|---|---|---|
+| `nb_orders` | bigint | Commandes distinctes du triplet | `countDistinct("order_id")` |
+| `nb_items` | bigint | Lignes de commande (items) | `count(lit(1))` |
+| `revenue` | double | CA produits (hors port) | `coalesce(sum("price"), 0.0)` |
+| `freight_total` | double | Total frais de port | `coalesce(sum("freight_value"), 0.0)` |
+| `payment_total` | double | Total payé (produits + frais + taxes) | `coalesce(sum("payment_value"), 0.0)` |
+| `year`, `month` | int | Partitions dérivées de `date` | `year(date)`, `month(date)` |
+
+`revenue` (prix catalogue), `payment_total` (montant réellement payé) et
+`freight_total` (livraison) sont distincts volontairement, conformément à la
+structure du dataset Olist.
+
+### `fact_evenements` — agrégats web / comportement
+
+Chemin `s3a://lakehouse/gold/fact_evenements/`, partitionné `year/month`.
+Grain : une ligne par `date` (`to_date(timestamp)`).
+
+| Colonne | Type | Définition |
+|---|---|---|
+| `nb_events` | bigint | Événements du jour |
+| `nb_users` | bigint | Utilisateurs distincts |
+| `nb_page_views` | bigint | Événements `page_view` |
+| `nb_add_to_cart` | bigint | Événements `add_to_cart` |
+| `nb_purchases` | bigint | Événements `purchase` |
+| `nb_sessions` | bigint | Sessions distinctes |
+| `nb_sessions_with_cart` | bigint | Sessions avec au moins un `add_to_cart` |
+| `nb_sessions_with_purchase` | bigint | Sessions avec au moins un `purchase` |
+| `cart_abandon_rate` | double | Taux d'abandon panier : `1 - (nb_sessions_with_purchase / nb_sessions_with_cart)`, borné `[0,1]`, `null` si aucun panier ce jour |
+| `year`, `month` | int | Partitions |
+
+`cart_abandon_rate` est le seul KPI composite ; un `null` signale l'absence
+de session avec panier, pas une erreur.
+
+### `dim_produit` — dimension produit (SCD2 → état courant)
+
+Chemin `s3a://lakehouse/gold/dim_produit/`, non partitionné, une ligne par
+`product_id`. On garde la version la plus récente via
+`Window.partitionBy("product_id").orderBy(valid_to DESC NULLS FIRST, valid_from DESC)`
+(`NULLS FIRST` priorise l'enregistrement actif `valid_to IS NULL`).
+Colonnes : `product_id`, `product_category_name` (portugais),
+`category_name_english` (utilisée par `fact_transactions.category`),
+`unit_price`, `product_weight_g`, dimensions physiques,
+`valid_from`/`valid_to`.
+
+### `dim_client` — dimension client enrichie
+
+Chemin `s3a://lakehouse/gold/dim_client/`, non partitionné, une ligne par
+`customer_id` (`groupBy` sur Silver source A, sans jointure).
+Colonnes : `customer_id`, `customer_city`, `customer_state`, `nb_orders`
+(commandes distinctes), `first_order_ts`, `last_order_ts`, `total_spent`
+(somme `payment_value`).
+
+### Jointures employées (volontairement minimales)
+
+- `build_fact_transactions` : `df_a LEFT JOIN dim_produit ON product_id`
+  (seulement `product_id`, `category_name_english`) — `dim_produit` est en
+  cache et broadcasté (quelques Mo), donc sans shuffle.
+- `build_fact_evenements` : `event_agg OUTER JOIN session_agg ON date`
+  (agrégats journaliers, coût négligeable).
+
+`dim_produit` et `dim_client` ne font aucune jointure. Les croisements
+inter-sources massifs (transactions × événements, × catalogue complet) sont
+volontairement écartés (critère « éviter les jointures coûteuses » du plan).
+
+### KPI mesurés en expérimentation (S7)
+
+Comparés en baseline (sans QG) vs gouverné (QG actifs) :
+
+- **Commerciaux** (`fact_transactions`) : CA quotidien (`sum(revenue)` par
+  `date`), commandes quotidiennes (`sum(nb_orders)`), CA par `category`, CA
+  par `region`.
+- **Comportementaux** (`fact_evenements`) : sessions/jour (`nb_sessions`),
+  taux d'abandon panier (`cart_abandon_rate`), conversions
+  (`nb_purchases / nb_sessions`).
+- **Clients** (`dim_client`) : clients uniques (`count(customer_id)`), panier
+  moyen (moyenne `total_spent`).
+- **Produits** (`dim_produit` + `fact_transactions`) : produits actifs
+  distincts, top catégories par `sum(nb_items)`.
+
 ## Structure du dépôt
 
 ```
@@ -552,11 +679,16 @@ cassé le jour de la soutenance.
 ├── docker-compose.yml           # Stack Docker : MinIO, Spark, Airflow, Postgres, Superset
 ├── Makefile                     # Cibles de pilotage : stack, pipeline, quality gates, dashboards BI, tests
 ├── .env.example                 # Gabarit des variables d'environnement (à copier en .env)
-├── README.md                    # Ce fichier
+├── README.md                    # Documentation unique du dépôt (présentation, install, pipeline, KPI, structure)
+├── docker/
+│   └── superset/
+│       └── Dockerfile               # Image Superset du projet : ajoute le driver PostgreSQL psycopg2 (persistant)
 ├── airflow/
-│   └── dags/
-│       └── lakehouse_pipeline.py    # DAG orchestrateur : enchaîne Bronze, Silver, Gold avec quality gates et journal audit_runs
+│   ├── dags/
+│   │   └── lakehouse_pipeline.py    # DAG orchestrateur : enchaîne Bronze, Silver, Gold avec quality gates et journal audit_runs
+│   └── plugins/                     # Plugins Airflow montés dans le conteneur (vide par défaut)
 ├── spark/
+│   ├── conf/                        # Configuration Spark montée dans le conteneur (vide par défaut)
 │   └── jobs/
 │       ├── ingest_bronze.py         # Ingère les 3 sources vers s3a://lakehouse/bronze/ en conservant le format d'origine, partitionné par date
 │       ├── transform_silver.py      # Déduplication par clé métier, nettoyage des nulls critiques, normalisation des types, écriture Parquet Silver
@@ -580,29 +712,30 @@ cassé le jour de la soutenance.
 │   ├── validate_bronze.py                 # Moteur du quality gate Bronze : charge les suites JSON et évalue les expectations en pandas, produit un rapport JSON + HTML
 │   ├── validate_silver.py                 # Moteur du quality gate Silver : lit les Parquet depuis MinIO, résout les FK vers source_c dynamiquement
 │   ├── upload_reports_minio.py            # Uploade les rapports JSON/HTML des quality gates vers s3a://lakehouse/quality_reports/
-│   ├── test_qg_corrupted.py               # Démonstration : supprime volontairement une colonne de source A et vérifie que le quality gate Bronze bloque le pipeline
-│   ├── test_qg_silver_differential.py     # Démonstration : une transaction avec product_id orphelin passe Bronze mais est bloquée par le quality gate Silver
-│   ├── test_audit_runs_failure.py         # Vérification : la table audit_runs reçoit une ligne complète même quand une étape du DAG échoue
 │   ├── export_gold_to_postgres.py         # Copie les 4 tables Gold Parquet (MinIO) dans le schéma PostgreSQL 'gold' utilisé par Superset
 │   ├── export_quality_to_postgres.py      # Agrège audit_runs et les rapports JSON vers gold.qa_source_volumes et gold.qa_checks
 │   ├── setup_superset_kpi_metier.py       # Crée la connexion Gold (PostgreSQL), le dataset et les 4 charts du dashboard KPI métier via l'API REST Superset
 │   ├── setup_superset_kpi_qualite.py      # Crée les 3 datasets qualité et les 5 charts du dashboard KPI qualité via l'API REST Superset
 │   ├── export_superset_dashboards.py      # Exporte les dashboards Superset au format ZIP versionnable (métadonnées, datasets, charts inclus)
-│   ├── test_e2e_pipeline.py               # Test d'intégration : déclenche un run Airflow, attend sa complétion, puis vérifie les KPI servis par Superset
-│   ├── test_kpi_metier_values.py          # Réconcilie les KPI Superset avec un calcul direct sur les Parquet Gold via pyarrow.fs.S3FileSystem
 │   ├── kpi_metier_fallback.py             # Regénère les 4 KPI métier en PNG via matplotlib, plan B utilisable si Superset est indisponible
 │   ├── inject_corruptions.py              # S7 : produit data/corrupted_exp/<type>/ pour les 7 types + manifest JSONL de vérité terrain ; hardlinks pour les sources non ciblées
 │   ├── run_experiments.py                 # S7 : orchestration séquentielle des 14 runs (7 types × {baseline, governed}), polling audit_runs, journal experiments/runs.csv
 │   ├── collect_results.py                 # S7 : agrège les runs et produit experiments/results.csv (39 colonnes par run, dernière campagne par couple)
-│   ├── analyze_s8_results.py              # S8 : analyse quantitative par type, écrit metrics_summary.csv, detection_analysis.md, et 4 figures matplotlib
+│   ├── analyze_s8_results.py              # S8 : analyse quantitative par type, écrit metrics_summary.csv et 4 figures matplotlib
 │   ├── clean_experiments.sh               # S8 : nettoyage hygiène de campagne (MinIO bronze/silver/gold + logs locaux), dry-run par défaut
-│   └── requirements.txt                   # Dépendances Python des scripts exécutés depuis l'hôte
+│   ├── requirements.txt                   # Dépendances Python des scripts exécutés depuis l'hôte
+│   └── preuve/
+│       └── spark_ui_proof.py              # Job Spark de preuve (lecture seule) soumis au cluster standalone pour la capture Spark UI du mémoire
 ├── superset/
 │   └── dashboards/
 │       ├── kpi_metier.zip                 # Dashboard KPI métier exporté (format natif Superset, réimportable)
-│       ├── kpi_qualite.zip                # Dashboard KPI qualité exporté (format natif Superset, réimportable)
-│       └── README.md                      # Procédure d'export et de réimport des dashboards versionnés
-├── tests/                                 # Réservé pour une future suite pytest (actuellement vide)
+│       └── kpi_qualite.zip                # Dashboard KPI qualité exporté (format natif Superset, réimportable)
+├── tests/                                 # Tests et validations (lancés via le Makefile, voir section Tests du README)
+│   ├── test_qg_corrupted.py               # Démonstration : supprime volontairement une colonne de source A et vérifie que le quality gate Bronze bloque le pipeline
+│   ├── test_qg_silver_differential.py     # Démonstration : une transaction avec product_id orphelin passe Bronze mais est bloquée par le quality gate Silver
+│   ├── test_audit_runs_failure.py         # Vérification : la table audit_runs reçoit une ligne complète même quand une étape du DAG échoue
+│   ├── test_e2e_pipeline.py               # Test d'intégration : déclenche un run Airflow, attend sa complétion, puis vérifie les KPI servis par Superset
+│   └── test_kpi_metier_values.py          # Réconcilie les KPI Superset avec un calcul direct sur les Parquet Gold via pyarrow.fs.S3FileSystem
 ├── data/
 │   ├── initial/                           # CSV Olist d'origine (versionnés)
 │   ├── generated/                         # Sortie de generate_data.py (gitignored)
@@ -610,20 +743,19 @@ cassé le jour de la soutenance.
 ├── experiments/
 │   ├── results.csv                        # S7 : 14 lignes (7 types × {baseline, governed}), 39 colonnes par run
 │   ├── runs.csv                           # S7 : journal de déclenchement (run_id, severity, rate_used, seed)
-│   ├── REMEDIATION_S7_CAMPAIGN.md         # S7 : journal des six campagnes successives, six bugs identifiés et corrigés
 │   ├── analysis/
-│   │   ├── metrics_summary.csv            # S8 : métriques par type (33 colonnes : détection binaire, true positive, cardinalités, KPI deltas, durées, dedup excess)
-│   │   ├── detection_analysis.md          # S8 : analyse cas par cas des 7 types, lecture honnête détection vs effets de bord
-│   │   └── pipeline_minor_fixes.md        # S8 : journal des 4 fixes mineurs, procédure de nettoyage, doc duplicate, décision late_data
+│   │   └── metrics_summary.csv            # S8 : métriques par type (33 colonnes : détection binaire, true positive, cardinalités, KPI deltas, durées, dedup excess)
 │   ├── figures/                           # S8 : 4 graphiques matplotlib comparatifs (detection, KPI delta, durée, violations)
 │   └── logs/                              # S7 : logs des campagnes orchestrées par run_experiments.py (gitignored)
 ├── reports/                               # Rapports locaux des quality gates (gitignored)
 └── docs/
     ├── cahier_des_charges/                # Cahier des charges PI1 (sources LaTeX + PDF compilé)
     ├── documentation_technique/           # Documentation technique complémentaire
-    ├── memoire_pi2/                       # Mémoire PI2 en cours de rédaction
+    ├── memoire_pi2/                       # Mémoire PI2 (sources LaTeX + PDF)
     ├── plan_travail_operationnel/         # Plan opérationnel semaine par semaine
-    └── kpis_gold.md                       # Spécification figée des KPI métier Gold (tables, grain, colonnes, jointures)
+    ├── schema_execution_scripts_v3.pdf    # Schéma chronologique d'exécution des scripts du pipeline Lakehouse (vectoriel, intégré au mémoire)
+    ├── schema_execution_scripts_v3.png    # Idem, rendu PNG haute résolution
+    └── schema_execution_scripts_v3.svg    # Idem, rendu SVG
 ```
 
 ## Limites actuelles et suite prévue
@@ -662,9 +794,8 @@ connues et volontairement laissées en l'état :
   chiffrer la corruption a posteriori : 44 853 sur le run baseline
   duplicate, exactement le nombre injecté selon le manifest. Cette
   distinction entre *violation contractuelle bloquante* et
-  *correction silencieuse par transformation* est documentée en
-  détail dans
-  [`experiments/analysis/pipeline_minor_fixes.md`](experiments/analysis/pipeline_minor_fixes.md).
+  *correction silencieuse par transformation* est développée en
+  détail dans le chapitre 5 du mémoire.
 - **Détection partielle de `late_data`**. La fenêtre temporelle
   `[2023-04-01, 2025-04-30]` calibrée pour ne pas casser le golden
   path n'attrape que ~1.5 % des décalages (8 515 sur 560 255).
@@ -690,34 +821,30 @@ consolidation du mémoire en S9, soutenance en S10.
 
 ## Documentation
 
-- **Cahier des charges (PI1)** : `docs/cahier_des_charges/` (PDF
-  compilé et sources LaTeX).
+Toute la documentation du dépôt est centralisée dans **ce README** (un
+seul fichier `.md`). Les documents LaTeX et les artefacts d'expérimentation
+complètent l'ensemble :
+
+- **Mémoire PI2** : `docs/memoire_pi2/` (sources LaTeX + PDF). C'est le
+  document de référence : il développe la conception, le protocole
+  expérimental S7 et l'analyse des résultats S8 (chapitre 5), avec le
+  journal détaillé des six campagnes et des correctifs.
+- **Cahier des charges (PI1)** : `docs/cahier_des_charges/` (PDF + LaTeX).
 - **Documentation technique** : `docs/documentation_technique/`.
-- **Mémoire PI2** : `docs/memoire_pi2/` (chapitre 4 terminé,
-  chapitre 5 en cours).
-- **Plan de travail opérationnel** :
-  `docs/plan_travail_operationnel/` (PDF + `.tex`).
-- **KPI de la couche Gold** : `docs/kpis_gold.md` (tables métier,
-  grain, jointures employées, liste figée des KPI destinés au
-  protocole expérimental).
-- **Journal de la campagne expérimentale S7** :
-  [`experiments/REMEDIATION_S7_CAMPAIGN.md`](experiments/REMEDIATION_S7_CAMPAIGN.md)
-  (chronologie des six campagnes, six bugs identifiés, fixes appliqués,
-  tableau final).
-- **Analyse quantitative S8** :
-  [`experiments/analysis/detection_analysis.md`](experiments/analysis/detection_analysis.md)
-  (lecture cas par cas des 7 types, comparaison baseline vs
-  governed, tableaux KPI delta) et
-  [`experiments/analysis/pipeline_minor_fixes.md`](experiments/analysis/pipeline_minor_fixes.md)
-  (4 fixes mineurs, procédure de nettoyage de campagne,
-  documentation détaillée du cas `duplicate`, décision Option A
-  retenue pour `late_data`).
-- **Tableau de métriques S8** :
-  `experiments/analysis/metrics_summary.csv` (33 colonnes par
-  type) et figures
+- **Plan de travail opérationnel** : `docs/plan_travail_operationnel/` (PDF + `.tex`).
+- **KPI de la couche Gold** : section « KPI de la couche Gold » plus haut
+  dans ce README (tables, grain, colonnes, jointures, KPI mesurés en
+  expérimentation).
+- **Schéma chronologique d'exécution des scripts** :
+  [`docs/schema_execution_scripts_v3.pdf`](docs/schema_execution_scripts_v3.pdf)
+  (PNG et SVG également disponibles ; intégré au mémoire en figure 9).
+- **Résultats expérimentaux (données brutes)** : `experiments/results.csv`,
+  `experiments/analysis/metrics_summary.csv`, et les figures
   `experiments/figures/{detection_per_type,kpi_delta_baseline,duration_compare,violations_count}.png`.
-- **Dashboards Superset (export/réimport)** :
-  [`superset/dashboards/README.md`](superset/dashboards/README.md).
+  Lecture analysée : chapitre 5 du mémoire et sections S7/S8 ci-dessus.
+- **Dashboards Superset** : ZIP réimportables
+  `superset/dashboards/kpi_metier.zip` et `kpi_qualite.zip` (réimport via
+  l'UI Superset, *Settings -> Import dashboards*, ou l'API).
 
 ## Auteur
 

@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/run_experiments.py
+# Rôle : Orchestre le protocole expérimental : enchaîne les 14 runs (7 types x {baseline, governed}) et journalise les exécutions.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : python3 scripts/run_experiments.py
+# =====================================================================
+
 """Orchestre le protocole experimental S7 : 7 types de corruption x 2 configs.
 
 Ce script est le pendant de ``scripts/inject_corruptions.py`` (production
@@ -130,14 +141,25 @@ DAG_ID = "lakehouse_pipeline"
 # ---------------------------------------------------------------------------
 
 def _now_utc_compact() -> str:
+    """Horodatage UTC compact (AAAAMMJJTHHMMSSZ) utilise dans les run_id."""
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 def _config_to_enable_flag(config: str) -> bool:
+    """Traduit la config en valeur du param DAG ``enable_quality_gates``.
+
+    governed -> True (quality gates actifs), baseline -> False (no-op).
+    """
     return config == "governed"
 
 
 def _run_id(corruption_type: str, config: str, ts: str) -> str:
+    """Run_id structure ``exp__<type>__<config>__<ts>``.
+
+    Ce format est un contrat implicite : ``collect_results.py`` et les
+    requetes SQL d'analyse (LIKE 'exp\\_\\_%') le decomposent pour retrouver
+    le type de corruption et la configuration de chaque run dans audit_runs.
+    """
     return f"exp__{corruption_type}__{config}__{ts}"
 
 
@@ -288,6 +310,12 @@ CSV_HEADER = (
 
 
 def append_run_row(csv_path: Path, row: dict) -> None:
+    """Ajoute une ligne au journal CSV des declenchements (experiments/runs.csv).
+
+    Append-only avec en-tete ecrit au premier passage : le journal survit
+    aux campagnes successives et garde la trace de chaque trigger meme si
+    le run Airflow echoue ensuite.
+    """
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     new_file = not csv_path.exists()
     with csv_path.open("a", newline="", encoding="utf-8") as fh:
@@ -302,6 +330,15 @@ def append_run_row(csv_path: Path, row: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def run(args: argparse.Namespace) -> int:
+    """Orchestre la campagne : validation du plan, injection, declenchements.
+
+    Deroule en trois temps : (1) controle des types/configs demandes
+    contre le plan d'experimentation ; (2) production des datasets
+    corrompus via inject_corruptions (sauf --trigger-only) ; (3)
+    declenchement des runs Airflow un a un avec ``--conf`` (sauf
+    --inject-only), journalises dans experiments/runs.csv.
+    Retourne 0 si tout est declenche, 2 en cas d'erreur de plan ou de stack.
+    """
     requested_types = [t.strip() for t in args.types.split(",") if t.strip()]
     unknown = [t for t in requested_types if t not in EXPERIMENT_PLAN]
     if unknown:
@@ -429,6 +466,7 @@ def run(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 def _rate_type(value: str) -> float:
+    """Type argparse : taux d'injection valide dans [0, 1]."""
     f = float(value)
     if not 0.0 <= f <= 1.0:
         raise argparse.ArgumentTypeError(f"taux hors [0,1] : {f}")
@@ -436,6 +474,7 @@ def _rate_type(value: str) -> float:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Construit le parseur CLI et valide l'exclusion --inject-only/--trigger-only."""
     parser = argparse.ArgumentParser(
         description=(
             "Orchestre les experimentations S7 (baseline vs gouvernee) "
@@ -503,6 +542,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Point d'entree CLI : parse les arguments puis delegue a :func:`run`."""
     args = parse_args(argv)
     try:
         return run(args)

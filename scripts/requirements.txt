@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/requirements.txt
+# Rôle : Dépendances Python des scripts exécutés depuis l'hôte.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : pip install -r scripts/requirements.txt
+# =====================================================================
+
 pandas>=2.0
 faker>=24.0
 pyarrow>=15.0

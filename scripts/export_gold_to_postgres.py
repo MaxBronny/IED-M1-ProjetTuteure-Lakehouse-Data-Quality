@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/export_gold_to_postgres.py
+# Rôle : Matérialise les quatre tables Gold (Parquet MinIO) dans le schéma PostgreSQL gold utilisé par Superset.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make export-gold
+# =====================================================================
+
 """Materialise les 4 tables Gold (Parquet, MinIO) dans PostgreSQL.
 
 Motif S6 : Superset n'a pas de connecteur natif vers Parquet sur S3. Pour

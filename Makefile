@@ -1,4 +1,15 @@
 # =====================================================================
+# Nom : Makefile
+# Rôle : Point d'entrée de pilotage du projet : stack Docker, pipeline, quality gates, dashboards BI et tests.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make <cible> (ex. make help, make up, make ingest)
+# =====================================================================
+
+# =====================================================================
 # Makefile - Lakehouse Bronze/Silver/Gold + Data Quality
 # Point d'entree pour piloter l'environnement Docker Compose local.
 # =====================================================================
@@ -81,20 +92,20 @@ validate-silver: ## Execute le quality gate Silver (lit les Parquet Silver depui
 
 test-qg-corrupted: ## Teste que le quality gate bloque sur donnees corrompues
 	@echo ">>> Test du quality gate Bronze avec donnees corrompues."
-	python3 scripts/test_qg_corrupted.py \
+	python3 tests/test_qg_corrupted.py \
 	  --data-dir data/generated \
 	  --ge-dir great_expectations
 
 test-qg-silver-differential: ## Prouve in-memory qu'une FK orpheline passe Bronze mais est bloquee par Silver
 	@echo ">>> Test differentiel Bronze/Silver sur un product_id orphelin (pas de stack requise)."
-	python3 scripts/test_qg_silver_differential.py
+	python3 tests/test_qg_silver_differential.py
 
 # Alias court pour la symetrie avec test-qg-corrupted
 test-qg-silver: test-qg-silver-differential ## Alias de test-qg-silver-differential
 
 test-audit-runs-failure: ## Verifie que audit_runs est bien ecrite meme en cas d'echec d'une etape (stack active requise)
 	@echo ">>> Test de robustesse audit_runs : scenarios de succes et d'echec simules en PG reel."
-	python3 scripts/test_audit_runs_failure.py
+	python3 tests/test_audit_runs_failure.py
 
 export-gold: ## Materialise les 4 tables Gold (Parquet MinIO) dans le schema PG 'gold' (S6)
 	@echo ">>> Export Gold -> PostgreSQL (schema gold). Stack active requise."
@@ -137,7 +148,7 @@ export-dashboards: ## Exporte les dashboards Superset (ZIP YAML) dans superset/d
 
 test-e2e: ## Test d'integration bout-en-bout (check-only par defaut; ajouter ARGS='--trigger' pour declenchement reel)
 	@echo ">>> Test d'integration bout-en-bout (audit_runs + KPI metier Superset)."
-	python3 scripts/test_e2e_pipeline.py $(ARGS)
+	python3 tests/test_e2e_pipeline.py $(ARGS)
 
 kpi-metier-fallback: ## Plan B Python matplotlib : regenere les 4 KPI metier en PNG si Superset est KO (S6)
 	@echo ">>> Generation du fallback KPI metier (PNG) via matplotlib."
@@ -150,7 +161,7 @@ kpi-metier-fallback: ## Plan B Python matplotlib : regenere les 4 KPI metier en 
 
 test-kpi-values: ## Reconcile les KPI Superset vs calcul direct sur Gold Parquet (verifie KPI = valeurs attendues) (S6)
 	@echo ">>> Reconciliation KPI metier : Superset vs Gold Parquet direct."
-	python3 scripts/test_kpi_metier_values.py
+	python3 tests/test_kpi_metier_values.py
 
 upload-reports: ## Uploade les rapports locaux vers MinIO (stack Docker active requise)
 	@echo ">>> Upload des rapports vers s3a://lakehouse/quality_reports/bronze/"

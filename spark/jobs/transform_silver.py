@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : spark/jobs/transform_silver.py
+# Rôle : Job PySpark de transformation Silver : déduplication, nettoyage des nulls critiques et normalisation des types vers Parquet Silver.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Déclenché par le DAG Airflow (spark-submit /opt/spark-jobs/transform_silver.py).
+# =====================================================================
+
 """Job PySpark de transformation Silver pour les trois sources du Lakehouse.
 
 Pour chaque source Bronze, ce job :

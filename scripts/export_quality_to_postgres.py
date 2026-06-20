@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/export_quality_to_postgres.py
+# Rôle : Agrège audit_runs et les rapports de qualité dans les tables PostgreSQL gold.qa_source_volumes et gold.qa_checks.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make export-qa
+# =====================================================================
+
 """Materialise les donnees de qualite dans PostgreSQL pour le dashboard QA.
 
 Deux sources de verite dans le projet alimentent ce script :

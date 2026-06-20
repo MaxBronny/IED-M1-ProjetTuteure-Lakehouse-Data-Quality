@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
 # =====================================================================
+# Nom : scripts/init_minio.sh
+# Rôle : Initialise le stockage objet MinIO : crée le bucket lakehouse et les préfixes bronze/silver/gold/quality_reports.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make init (ou ./scripts/init_minio.sh)
+# =====================================================================
+
+# =====================================================================
 # init_minio.sh - Initialisation du stockage MinIO du projet Lakehouse
 #
 # Cree le bucket unique `lakehouse` et les quatre prefixes attendus

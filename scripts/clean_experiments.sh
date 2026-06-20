@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# =====================================================================
+# Nom : scripts/clean_experiments.sh
+# Rôle : Nettoyage d'hygiène de campagne expérimentale (MinIO bronze/silver/gold, rapports et logs), dry-run par défaut.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make clean-experiments (réel : make clean-experiments ARGS="--yes")
+# =====================================================================
+
 # Nettoie l'etat experimental avant une nouvelle campagne S7/S8.
 #
 # Cible :

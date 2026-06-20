@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : great_expectations/checkpoints/bronze_checkpoint.yml
+# Rôle : Checkpoint Great Expectations Bronze : enchaîne les validations des trois sources.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Non applicable (chargé par le quality gate Bronze).
+# =====================================================================
+
 # =============================================================================
 # Checkpoint Bronze — Lakehouse Data Quality
 #

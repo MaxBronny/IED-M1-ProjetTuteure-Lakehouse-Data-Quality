@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : scripts/generate_data.py
+# Rôle : Génère les trois sources d'entrée A/B/C du MVP à partir des CSV Olist (Faker, seed reproductible).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : python3 scripts/generate_data.py [--scale N]
+# =====================================================================
+
 """Genere les donnees d'entree de la couche Bronze a partir des CSV Olist bruts.
 
 Ce script construit trois sources de donnees heterogenes destinees a alimenter

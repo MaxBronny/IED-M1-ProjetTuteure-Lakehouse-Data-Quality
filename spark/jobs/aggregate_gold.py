@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : spark/jobs/aggregate_gold.py
+# Rôle : Job PySpark d'agrégation Gold : construit les tables dim_produit, dim_client, fact_transactions et fact_evenements.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Déclenché par le DAG Airflow (spark-submit /opt/spark-jobs/aggregate_gold.py).
+# =====================================================================
+
 """Job PySpark d'agregation Gold du Lakehouse (S5 MVP).
 
 Ce job construit les tables metier Gold a partir des Parquet Silver
@@ -11,7 +22,8 @@ Tables produites
 Quatre objets metier MVP, definis pour etre crediblement derivables
 des donnees reellement disponibles (cf. ``contracts/silver/*.yaml``).
 La specification complete des KPI produits, de leur grain et des
-jointures employees est maintenue dans ``docs/kpis_gold.md``.
+jointures employees est maintenue dans la section "KPI de la couche
+Gold" du ``README.md``.
 
 * ``gold/fact_transactions/`` (Parquet, partitionne ``year/month``) :
   agregats jour x categorie x region des achats source_a, enrichi de

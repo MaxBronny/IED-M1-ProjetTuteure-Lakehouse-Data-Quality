@@ -1,3 +1,14 @@
+# =====================================================================
+# Nom : tests/test_kpi_metier_values.py
+# Rôle : Test de réconciliation : compare les KPI métier servis par Superset au calcul direct sur les Parquet Gold.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : make test-kpi-values
+# =====================================================================
+
 """Reconciliation des KPI metier (S6, point de vigilance).
 
 Verifie le point de vigilance S6 :
