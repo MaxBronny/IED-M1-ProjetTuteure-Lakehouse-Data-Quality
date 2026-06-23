@@ -1,0 +1,96 @@
+# =====================================================================
+# Nom : contracts/source_b.yaml
+# Rôle : Contrat de données Bronze de la source B : schéma, contraintes, clés primaires et règles de fraîcheur.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Non applicable (chargé par le quality gate Bronze).
+# =====================================================================
+
+# =============================================================================
+# Contrat de donnees — Source B (Evenements utilisateurs)
+# Couche : Bronze
+# Format : JSON Lines journalier
+# =============================================================================
+
+source:
+  name: source_b
+  description: >
+    Evenements utilisateurs synthetiques (login, page_view, add_to_cart,
+    purchase, logout). Sessions coherentes avec les commandes de Source A,
+    plus des sessions orphelines de navigation. Generes par
+    scripts/generate_data.py.
+  format: jsonl
+  cadence: journalier
+  pattern: "events_YYYY-MM-DD.jsonl"
+  origin: scripts/generate_data.py
+  bronze_path: "s3a://lakehouse/bronze/source_b/"
+  partitioning:
+    columns: [year, month, day]
+    derived_from: timestamp
+
+schema:
+  - name: event_id
+    type: string
+    nullable: false
+    description: Identifiant unique de l'evenement (uuid hex, 32 caracteres)
+    unique: true
+
+  - name: timestamp
+    type: string
+    nullable: false
+    description: Horodatage ISO 8601 de l'evenement
+
+  - name: event_type
+    type: string
+    nullable: false
+    description: Type d'evenement
+    values:
+      enum: [login, page_view, add_to_cart, purchase, logout]
+
+  - name: user_id
+    type: string
+    nullable: false
+    description: Identifiant utilisateur
+
+  - name: product_id
+    type: string
+    nullable: true
+    description: >
+      Identifiant produit. Present uniquement sur les evenements
+      page_view et add_to_cart, null pour les autres types.
+
+  - name: session_id
+    type: string
+    nullable: false
+    description: Identifiant de session (uuid hex)
+
+  - name: metadata
+    type: object
+    nullable: false
+    description: Sous-objet imbrique (device, browser, page)
+    children:
+      - name: device
+        type: string
+        nullable: false
+        values:
+          enum: [mobile, desktop, tablet]
+      - name: browser
+        type: string
+        nullable: false
+        values:
+          enum: [chrome, firefox, safari, edge]
+      - name: page
+        type: string
+        nullable: false
+        description: Route de la page consultee
+
+quality:
+  primary_key: event_id
+  freshness:
+    cadence: journalier
+    note: >
+      En production, verifier que le fichier du jour J est present avant
+      J+1 08:00. Non verifie en Bronze sur donnees historiques.

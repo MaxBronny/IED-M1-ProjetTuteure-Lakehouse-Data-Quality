@@ -1,0 +1,109 @@
+{
+  "expectation_suite_name": "silver_source_b",
+  "ge_cloud_id": null,
+  "meta": {
+    "great_expectations_version": "0.18.x",
+    "description": "Expectations Silver pour Source B (evenements nettoyes, dedupliques sur event_id, metadata aplatie). Verifie l'unicite event_id, les enums normalises, et la coherence referentielle product_id -> source_c.",
+    "contract": "contracts/silver/source_b.yaml",
+    "layer": "silver"
+  },
+  "expectations": [
+    {
+      "expectation_type": "expect_table_columns_to_match_set",
+      "kwargs": {
+        "column_set": [
+          "event_id",
+          "timestamp",
+          "event_type",
+          "user_id",
+          "session_id",
+          "product_id",
+          "device",
+          "browser",
+          "page",
+          "year",
+          "month",
+          "day"
+        ],
+        "exact_match": false
+      },
+      "meta": { "contract_rule": "schema" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "event_id" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "timestamp" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "event_type" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "user_id" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "session_id" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_unique",
+      "kwargs": { "column": "event_id" },
+      "meta": { "contract_rule": "unique_after_dedup" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "column": "timestamp",
+        "min_value": "2023-04-01",
+        "max_value": "2025-04-30"
+      },
+      "meta": { "contract_rule": "time_window" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "event_type",
+        "value_set": ["login", "page_view", "add_to_cart", "purchase", "logout"]
+      },
+      "meta": { "contract_rule": "enum" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "device",
+        "value_set": ["mobile", "desktop", "tablet", null]
+      },
+      "meta": { "contract_rule": "enum" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "browser",
+        "value_set": ["chrome", "firefox", "safari", "edge", null]
+      },
+      "meta": { "contract_rule": "enum" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "product_id",
+        "value_set": "$ref:source_c.product_id",
+        "ignore_nulls": true
+      },
+      "meta": {
+        "contract_rule": "referential_integrity",
+        "references": { "source": "source_c", "column": "product_id" },
+        "note": "product_id null autorise (logout / login)."
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "expectation_suite_name": "bronze_source_a",
+  "ge_cloud_id": null,
+  "meta": {
+    "great_expectations_version": "0.18.x",
+    "description": "Expectations Bronze pour Source A (Transactions CSV). Verifie le schema, les types, la non-nullite des colonnes obligatoires et les plages de valeurs.",
+    "contract": "contracts/source_a.yaml"
+  },
+  "expectations": [
+    {
+      "expectation_type": "expect_table_columns_to_match_set",
+      "kwargs": {
+        "column_set": [
+          "order_id",
+          "customer_id",
+          "customer_city",
+          "customer_state",
+          "order_purchase_timestamp",
+          "product_id",
+          "price",
+          "freight_value",
+          "payment_type",
+          "payment_value"
+        ],
+        "exact_match": true
+      },
+      "meta": { "contract_rule": "schema" }
+    },
+    {
+      "expectation_type": "expect_column_to_exist",
+      "kwargs": { "column": "order_id" },
+      "meta": {}
+    },
+    {
+      "expectation_type": "expect_column_to_exist",
+      "kwargs": { "column": "customer_id" },
+      "meta": {}
+    },
+    {
+      "expectation_type": "expect_column_to_exist",
+      "kwargs": { "column": "order_purchase_timestamp" },
+      "meta": {}
+    },
+    {
+      "expectation_type": "expect_column_to_exist",
+      "kwargs": { "column": "product_id" },
+      "meta": {}
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "order_id" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "customer_id" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "customer_city" },
+      "meta": { "contract_rule": "non_null" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "customer_state" },
+      "meta": { "contract_rule": "non_null" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "order_purchase_timestamp" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "product_id" },
+      "meta": { "contract_rule": "non_null_key" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "price" },
+      "meta": { "contract_rule": "non_null" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "freight_value" },
+      "meta": { "contract_rule": "non_null" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": { "column": "price", "min_value": 0.0 },
+      "meta": { "contract_rule": "range" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": { "column": "freight_value", "min_value": 0.0 },
+      "meta": { "contract_rule": "range" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_match_regex",
+      "kwargs": { "column": "customer_state", "regex": "^[A-Z]{2}$" },
+      "meta": { "contract_rule": "pattern", "severity": "warning" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_in_set",
+      "kwargs": {
+        "column": "payment_type",
+        "value_set": ["credit_card", "boleto", "voucher", "debit_card", null],
+        "parse_strings_as_datetimes": false
+      },
+      "meta": { "contract_rule": "enum", "severity": "warning" }
+    }
+  ]
+}

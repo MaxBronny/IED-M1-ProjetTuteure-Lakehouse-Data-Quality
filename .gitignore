@@ -41,6 +41,16 @@ coverage.xml
 # Données générées (régénérables via scripts/generate_data.py)
 # ---------------------------------------------------------------------------
 data/generated/
+data/corrupted/
+data/corrupted_exp/
+
+# Logs de campagne d'experimentation (volatiles, conservation locale)
+experiments/logs/
+
+# ---------------------------------------------------------------------------
+# Rapports de qualité (générés par validate_bronze.py)
+# ---------------------------------------------------------------------------
+reports/
 
 # ---------------------------------------------------------------------------
 # Docker (artefacts locaux uniquement)

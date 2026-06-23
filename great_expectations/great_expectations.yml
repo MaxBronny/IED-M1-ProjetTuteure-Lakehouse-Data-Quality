@@ -1,0 +1,59 @@
+# =====================================================================
+# Nom : great_expectations/great_expectations.yml
+# Rôle : Configuration du projet Great Expectations (data context).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Non applicable (chargé par Great Expectations).
+# =====================================================================
+
+# =============================================================================
+# Great Expectations — Configuration projet
+# Lakehouse Bronze/Silver/Gold + Data Quality
+#
+# Configuration minimaliste FileSystem. Les expectations sont stockees
+# en JSON dans great_expectations/expectations/ et peuvent etre chargees
+# par un script de validation ou un checkpoint Airflow.
+# =============================================================================
+
+config_version: 3.0
+
+datasources: {}
+
+config_variables_file_path: uncommitted/config_variables.yml
+
+plugins_directory: plugins/
+
+stores:
+  expectations_store:
+    class_name: ExpectationsStore
+    store_backend:
+      class_name: TupleFilesystemStoreBackend
+      base_directory: expectations/
+
+  validations_store:
+    class_name: ValidationsStore
+    store_backend:
+      class_name: TupleFilesystemStoreBackend
+      base_directory: uncommitted/validations/
+
+  checkpoint_store:
+    class_name: CheckpointStore
+    store_backend:
+      class_name: TupleFilesystemStoreBackend
+      base_directory: checkpoints/
+
+expectations_store_name: expectations_store
+validations_store_name: validations_store
+checkpoint_store_name: checkpoint_store
+
+data_docs_sites:
+  local_site:
+    class_name: SiteBuilder
+    store_backend:
+      class_name: TupleFilesystemStoreBackend
+      base_directory: uncommitted/data_docs/local_site/
+    site_index_builder:
+      class_name: DefaultSiteIndexBuilder

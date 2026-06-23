@@ -1,0 +1,59 @@
+# =====================================================================
+# Nom : great_expectations/checkpoints/silver_checkpoint.yml
+# Rôle : Checkpoint Great Expectations Silver (source_c validée en premier pour la résolution des clés étrangères).
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Non applicable (chargé par le quality gate Silver).
+# =====================================================================
+
+# =============================================================================
+# Checkpoint Silver - Lakehouse Data Quality
+#
+# Execute les trois suites d'expectations Silver (source_a, source_b,
+# source_c) sur les donnees Parquet ecrites par spark/jobs/transform_silver.py
+# dans s3a://lakehouse/silver/. Pilote par scripts/validate_silver.py qui
+# telecharge les Parquet via le SDK MinIO et applique les expectations.
+#
+# Ordre d'execution : source_c d'abord (referentiel produits utilise pour
+# la verification de cle etrangere par source_a et source_b).
+# =============================================================================
+
+name: silver_checkpoint
+config_version: 1.0
+class_name: Checkpoint
+run_name_template: "silver_%Y%m%d_%H%M%S"
+
+validations:
+  - expectation_suite_name: silver_source_c
+    description: "Validation Silver Source C (catalogue produits SCD2)"
+    data_asset:
+      name: source_c
+      format: parquet
+      silver_path: "s3a://lakehouse/silver/source_c/"
+
+  - expectation_suite_name: silver_source_a
+    description: "Validation Silver Source A (transactions nettoyees)"
+    data_asset:
+      name: source_a
+      format: parquet
+      silver_path: "s3a://lakehouse/silver/source_a/"
+      depends_on: [source_c]
+
+  - expectation_suite_name: silver_source_b
+    description: "Validation Silver Source B (evenements nettoyes)"
+    data_asset:
+      name: source_b
+      format: parquet
+      silver_path: "s3a://lakehouse/silver/source_b/"
+      depends_on: [source_c]
+
+action_list:
+  - name: store_validation_result
+    action:
+      class_name: StoreValidationResultAction
+  - name: update_data_docs
+    action:
+      class_name: UpdateDataDocsAction

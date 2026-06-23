@@ -1,0 +1,134 @@
+# =====================================================================
+# Nom : contracts/silver/source_b.yaml
+# Rôle : Contrat de données Silver de la source B : unicité composite et intégrité référentielle.
+# Auteur : Maxime BRONNY
+# Version : V1
+# Licence : Réalisé dans le cadre du projet tuteuré de Master 1 Informatique Big Data
+# Usage :
+#   Pour compiler : Non applicable
+#   Pour exécuter : Non applicable (chargé par le quality gate Silver).
+# =====================================================================
+
+# =============================================================================
+# Contrat de donnees Silver - Source B (Evenements utilisateurs nettoyes)
+# Couche : Silver
+# Format : Parquet partitionne (year/month/day)
+# =============================================================================
+#
+# Etat attendu apres transform_source_b. Le sous-objet metadata du Bronze
+# (JSON Lines) est aplati en colonnes de premier niveau (device, browser,
+# page) pour faciliter l'exploitation analytique.
+
+source:
+  name: source_b
+  layer: silver
+  description: >
+    Evenements utilisateurs nettoyes, dedupliques sur event_id, avec
+    metadata aplatie. Le grain est l'evenement unitaire.
+  format: parquet
+  silver_path: "s3a://lakehouse/silver/source_b/"
+  partitioning:
+    columns: [year, month, day]
+    derived_from: timestamp
+
+schema:
+  - name: event_id
+    type: string
+    nullable: false
+    description: Identifiant unique d'evenement (PK metier).
+
+  - name: timestamp
+    type: string
+    nullable: false
+    description: Horodatage ISO 8601 (le timestamp parse alimente les partitions).
+
+  - name: event_type
+    type: string
+    nullable: false
+    description: Type d'evenement, normalise en minuscules.
+    values:
+      enum: [login, page_view, add_to_cart, purchase, logout]
+
+  - name: user_id
+    type: string
+    nullable: false
+    description: Identifiant utilisateur, trim applique.
+
+  - name: session_id
+    type: string
+    nullable: false
+    description: Identifiant de session, trim applique.
+
+  - name: product_id
+    type: string
+    nullable: true
+    description: >
+      Identifiant produit. Renseigne uniquement pour page_view et
+      add_to_cart, null pour les autres types.
+
+  - name: device
+    type: string
+    nullable: true
+    description: Aplati depuis metadata.device, normalise en minuscules.
+    values:
+      enum: [mobile, desktop, tablet]
+  - name: browser
+    type: string
+    nullable: true
+    description: Aplati depuis metadata.browser, normalise en minuscules.
+    values:
+      enum: [chrome, firefox, safari, edge]
+  - name: page
+    type: string
+    nullable: true
+    description: Aplati depuis metadata.page, trim applique.
+
+  - name: year
+    type: int
+    nullable: false
+  - name: month
+    type: int
+    nullable: false
+  - name: day
+    type: int
+    nullable: false
+
+quality:
+  # Cle unique apres deduplication Silver (Window row_number sur event_id,
+  # premiere occurrence conservee).
+  unique_key: [event_id]
+
+  not_null:
+    - event_id
+    - timestamp
+    - event_type
+    - user_id
+    - session_id
+
+  enums:
+    - column: event_type
+      values: [login, page_view, add_to_cart, purchase, logout]
+    - column: device
+      values: [mobile, desktop, tablet]
+    - column: browser
+      values: [chrome, firefox, safari, edge]
+
+  conditional_not_null:
+    # product_id doit etre present pour les evenements lies a un produit.
+    - column: product_id
+      when: "event_type IN ('page_view', 'add_to_cart')"
+
+  # Coherence referentielle simple :
+  #  - product_id, lorsqu'il est non null, doit exister dans la dimension
+  #    produits Silver source_c.
+  # La cle user_id n'a pas de referentiel client cote Silver dans le
+  # perimetre actuel : non verifiable, donc non declare.
+  referential_integrity:
+    - column: product_id
+      references:
+        source: source_c
+        column: product_id
+        when_not_null: true
+        note: >
+          Verification a effectuer au quality gate Silver (S4) ;
+          tolerance SCD2 identique a source_a.
