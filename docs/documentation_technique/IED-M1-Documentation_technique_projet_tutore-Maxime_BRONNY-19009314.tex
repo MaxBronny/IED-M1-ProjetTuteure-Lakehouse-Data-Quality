@@ -113,23 +113,33 @@ courantes~:
 \textbf{Commande} & \textbf{Action} \\
 \midrule
 \texttt{make up} &
-  Lance l'ensemble des services via Docker Compose. \\
+  Démarre l'ensemble des services via Docker Compose. \\
 \texttt{make init} &
-  Crée les buckets MinIO, initialise la base PostgreSQL
-  et charge les données de test. \\
-\texttt{make run} &
-  Déclenche une exécution complète du pipeline Airflow. \\
-\texttt{make test} &
-  Lance les tests unitaires (contrats, quality gates). \\
+  Initialise MinIO (bucket \texttt{lakehouse}) et Superset
+  (base de métadonnées et compte administrateur). \\
+\texttt{make ingest} &
+  Lance le job Spark d'ingestion des sources vers la couche Bronze. \\
+\texttt{make validate-bronze} &
+  Exécute le quality gate Bronze (tests Great Expectations). \\
+\texttt{make validate-silver} &
+  Exécute le quality gate Silver. \\
+\texttt{make kpi-metier} &
+  Alimente PostgreSQL et crée le dashboard Superset des KPI métier. \\
+\texttt{make kpi-qualite} &
+  Alimente PostgreSQL et crée le dashboard Superset des KPI qualité. \\
 \texttt{make down} &
-  Arrête et supprime les conteneurs. \\
+  Arrête les conteneurs (les données sont conservées). \\
+\texttt{make help} &
+  Affiche la liste complète des commandes disponibles. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 Le cycle de déploiement typique est~: \texttt{make up}, puis
-\texttt{make init} (une seule fois), puis \texttt{make run} pour
-chaque exécution du pipeline.
+\texttt{make init} (une seule fois), puis la génération des données et
+le déclenchement du pipeline depuis l'interface web d'Airflow. Les
+dashboards sont ensuite créés avec \texttt{make kpi-metier} et
+\texttt{make kpi-qualite}.
 
 
 % =====================================================================
@@ -140,10 +150,11 @@ Les paramètres sensibles ou variables sont centralisés dans un fichier
 fournit un modèle documenté. Les principales variables sont~:
 
 \begin{itemize}
-  \item Identifiants MinIO (\texttt{MINIO\_ACCESS\_KEY}, \texttt{MINIO\_SECRET\_KEY}).
-  \item Mot de passe PostgreSQL (\texttt{POSTGRES\_PASSWORD}).
-  \item Identifiants Airflow (\texttt{AIRFLOW\_ADMIN\_PASSWORD}).
-  \item Identifiants Superset (\texttt{SUPERSET\_ADMIN\_PASSWORD}).
+  \item Identifiants MinIO (\texttt{MINIO\_ROOT\_USER}, \texttt{MINIO\_ROOT\_PASSWORD}).
+  \item Accès PostgreSQL (\texttt{POSTGRES\_USER}, \texttt{POSTGRES\_PASSWORD}, \texttt{POSTGRES\_DB}).
+  \item Identifiants Airflow (\texttt{AIRFLOW\_ADMIN\_USER}, \texttt{AIRFLOW\_ADMIN\_PASSWORD}) et clé de session (\texttt{AIRFLOW\_SECRET\_KEY}).
+  \item Clé de session Superset (\texttt{SUPERSET\_SECRET\_KEY}).
+  \item Identifiant du groupe Docker de l'hôte (\texttt{DOCKER\_GID}), utilisé par Airflow pour lancer Spark.
 \end{itemize}
 
 Aucun secret n'est écrit en dur dans le code source ou les fichiers
@@ -219,16 +230,16 @@ les contrats de données, les DAG Airflow et la documentation.
 La stratégie de branches reste simple, adaptée à un projet individuel~:
 
 \begin{itemize}
-  \item \texttt{main}~: branche stable, contenant le code fonctionnel
-        et testé. Les jalons du planning (J1 à J6) correspondent à des
-        états stables de cette branche.
-  \item \texttt{dev}~: branche de travail quotidien. Les développements
-        en cours y sont commités régulièrement. Une fois une fonctionnalité
-        terminée et vérifiée, elle est fusionnée dans \texttt{main}.
+  \item \texttt{main}~: branche stable contenant la version finale du
+        projet (code fonctionnel et testé).
+  \item Une branche par semaine de travail (\texttt{S3}, \texttt{S4},
+        \ldots, \texttt{S8})~: chacune conserve l'état du projet à la fin
+        de la semaine correspondante et documente la progression.
 \end{itemize}
 
-Des branches temporaires pourront être créées ponctuellement pour isoler
-une expérimentation ou un correctif, puis supprimées après fusion.
+Une fois une étape terminée et vérifiée, son contenu est fusionné dans
+\texttt{main}. Les branches de travail sont conservées pour garder une
+trace de l'avancement semaine par semaine.
 
 \subsection{Conventions de commits}
 
@@ -264,9 +275,9 @@ Le fichier \texttt{README.md} à la racine du dépôt contient~:
   \item une description synthétique du projet,
   \item les prérequis techniques (Docker, Python, etc.),
   \item les instructions de déploiement (\texttt{make up}, \texttt{make init},
-        \texttt{make run}),
-  \item la structure du dépôt (renvoi vers l'arborescence),
-  \item les liens vers le mémoire et les rapports de qualité.
+        puis \texttt{make kpi-metier} et \texttt{make kpi-qualite}),
+  \item la structure du dépôt (arborescence commentée),
+  \item la description des KPI de la couche Gold.
 \end{itemize}
 
 
