@@ -111,5 +111,6 @@ Thumbs.db
 # ---------------------------------------------------------------------------
 # Documents de pilotage personnel (non versionnés sur GitLab)
 # ---------------------------------------------------------------------------
+# Note : le memoire (sources LaTeX volumineuses) reste hors depot et est
+# rendu separement en PDF. Le plan de travail operationnel, lui, est versionne.
 docs/memoire_pi2/
-docs/plan_travail_operationnel/
