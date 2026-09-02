@@ -1,0 +1,56 @@
+% =====================================================================
+% SECTION 5 — Conclusion
+% =====================================================================
+
+% ---------------------------------------------------------------------
+% SLIDE 16 — Conclusion + Questions
+% ---------------------------------------------------------------------
+% ORAL:
+% Conclure en 3 phrases, une par ligne du tableau :
+% 1) CE QUE J'AI CONSTRUIT : un Lakehouse complet, local, reproductible,
+%    orchestre et audite de bout en bout.
+% 2) CE QUE CELA RESOUT : plus de propagation silencieuse — une donnee
+%    non conforme STOPPE le pipeline avant la BI, et tout est trace.
+% 3) CE QUE CELA DEMONTRE : une gouvernance MESURABLE, avec un protocole
+%    et des chiffres honnetes (6/7, 0 faux positif, blocage precoce =
+%    gain de temps) — y compris ses angles morts, assumes.
+% Remercier le jury et inviter aux questions ; les annexes sont prêtes
+% pour les questions techniques.
+\begin{frame}{Conclusion}
+  \vspace{3mm}
+  \begin{tikzpicture}[x=1mm, y=1mm, font=\small,
+      qq/.style={text width=34mm, align=right, font=\small\bfseries,
+        text=p8blue},
+      aa/.style={draw=p8gray!45, fill=white, rounded corners=1.2mm,
+        text width=100mm, align=left, inner sep=2.2mm,
+        font=\footnotesize}]
+    \node[qq] (q1) at (0,0)    {Qu'ai-je construit ?};
+    \node[aa, anchor=west] (a1) at (22,0)
+      {un \textbf{Lakehouse Bronze/Silver/Gold complet et reproductible}
+       (Docker~Compose), orchestré par Airflow, protégé par deux quality
+       gates et audité run par run};
+    \node[qq] (q2) at (0,-14)  {Quel problème\\résolu ?};
+    \node[aa, anchor=west] (a2) at (22,-14)
+      {\textbf{la propagation silencieuse de données défectueuses} :
+       une donnée non conforme critique \textcolor{accent}{\textbf{bloque
+       le pipeline}} avant la BI, avec rapports et trace d'audit
+       systématiques};
+    \node[qq] (q3) at (0,-28)  {Que démontre\\ce projet ?};
+    \node[aa, anchor=west] (a3) at (22,-28)
+      {qu'une gouvernance de données peut être \textbf{mesurée} :
+       6/7 corruptions bloquées, 0 faux positif, blocage précoce
+       $=$ 75 à 82\,\% de durée économisée — limites identifiées
+       et chiffrées};
+  \end{tikzpicture}
+  \vspace{4mm}
+  \begin{center}
+    \begin{tikzpicture}
+      \node[fill=p8blue, text=white, rounded corners=1.5mm,
+            inner xsep=12mm, inner ysep=2.8mm, font=\Large\bfseries]
+        {Questions};
+    \end{tikzpicture}\\[2mm]
+    {\fontsize{6.5}{7.5}\selectfont\color{p8gray}
+     Merci de votre attention — annexes disponibles pour le détail
+     technique}
+  \end{center}
+\end{frame}

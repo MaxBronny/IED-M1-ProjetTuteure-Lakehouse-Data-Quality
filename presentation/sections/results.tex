@@ -1,0 +1,159 @@
+% =====================================================================
+% SECTION 4 — Resultats : dashboards, validation experimentale,
+%             limites et perspectives
+% =====================================================================
+
+% ---------------------------------------------------------------------
+% SLIDE 13 — Dashboards et resultats
+% ---------------------------------------------------------------------
+% ORAL:
+% Montrer les deux dashboards Superset reellement produits.
+% A gauche le dashboard METIER (table gold.fact_transactions) : CA total,
+% nombre de transactions, repartition du CA par categorie, evolution
+% mensuelle du CA.
+% A droite le dashboard QUALITE (audit_runs + rapports des QG) : fraicheur
+% du pipeline, volumes par couche et par jour, completude par source,
+% duplicats par source, taux d'echec des tests par couche.
+% Message : la MEME plateforme sert le metier ET la supervision qualite.
+% Rafraichissement : make export-gold / export-qa apres chaque run.
+\begin{frame}{Dashboards Superset — restitution}
+  \vspace{2mm}
+  \begin{columns}[T]
+    \begin{column}{0.485\textwidth}
+      \centering
+      {\small\bfseries\color{p8blue}KPI métier}\\[1mm]
+      \fbox{\includegraphics[width=\textwidth]{figures/superset_metier.png}}\\[1mm]
+      {\fontsize{6.5}{8}\selectfont\color{p8gray}
+       CA total \textbullet{} nb transactions \textbullet{}
+       CA par catégorie \textbullet{} évolution mensuelle\par}
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      \centering
+      {\small\bfseries\color{p8blue}KPI qualité}\\[1mm]
+      \fbox{\includegraphics[width=\textwidth]{figures/superset_qualite.png}}\\[1mm]
+      {\fontsize{6.5}{8}\selectfont\color{p8gray}
+       fraîcheur \textbullet{} volumes par couche \textbullet{}
+       complétude \textbullet{} duplicats \textbullet{}
+       échecs de tests par couche / source\par}
+    \end{column}
+  \end{columns}
+  \vspace{2.5mm}
+  \begin{infobox}
+    \small La même plateforme sert le \textbf{pilotage métier}
+    (sur Gold) et la \textbf{supervision qualité}
+    (sur \texttt{audit\_runs} + rapports des quality gates).
+  \end{infobox}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 14 — Validation experimentale
+% ---------------------------------------------------------------------
+% ORAL:
+% Le pipeline fonctionne, mais que VAUT la gouvernance ? Protocole :
+% 7 types de corruption injectes (script + manifest JSONL = verite terrain),
+% chaque type execute 2 fois : baseline (gates desactives) vs governed
+% (gates actifs). 14 runs, campagne du 28/04/2026.
+% Lire le tableau : 4 corruptions bloquees en Bronze, 2 en Silver.
+% Duree : un blocage Bronze EVITE 75 a 82% du run -> la gouvernance est un
+% GAIN net, pas un surcout. Blocage Silver : +3 a +7% seulement.
+% Baseline : KPI fausses jusqu'a +31% servies a la BI SANS ALERTE.
+% Etre transparent sur duplicate : la deduplication Silver corrige la
+% corruption AVANT le controle -> non bloquee, score honnete 6/7.
+% Zero faux positif sur donnees propres.
+\begin{frame}{Validation expérimentale — 7 corruptions injectées}
+  \vspace{1.2mm}
+  {\scriptsize\color{p8gray}
+   Campagne du 28/04/2026 — 14 runs \emph{baseline} vs \emph{governed},
+   vérité terrain par manifest JSONL\par}
+  \vspace{1mm}
+  \begin{center}
+  \renewcommand{\arraystretch}{1.18}
+  \fontsize{7.5}{9}\selectfont
+  \begin{tabular}{@{}l c r r@{}}
+    \toprule
+    \textbf{\color{p8blue}Corruption} &
+    \textbf{\color{p8blue}Blocage} &
+    \textbf{\color{p8blue}Durée vs baseline} &
+    \textbf{\color{p8blue}KPI faussés en baseline} \\
+    \midrule
+    Dérive de schéma      & \textbf{Bronze} & $-$75,1\,\% & $\approx$ 0\,\% \\
+    Pic de valeurs nulles & \textbf{Bronze} & $-$76,7\,\% & $+$6,6\,\% (\texttt{fact\_transactions}) \\
+    Valeurs impossibles   & \textbf{Bronze} & $-$79,4\,\% & $+$31,4\,\% (\texttt{fact\_transactions}) \\
+    Types invalides       & \textbf{Bronze} & $-$82,5\,\% & $-$2,0\,\% (\texttt{dim\_client}) \\
+    Valeurs aberrantes    & \textbf{Silver} & $+$6,9\,\%  & 0\,\% \\
+    Données en retard     & \textbf{Silver} & $+$2,9\,\%  & $+$56,7\,\% (\texttt{fact\_evenements}) \\
+    Doublons              & \color{p8gray}corrigés en Silver & $+$12,4\,\% & 0\,\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vspace{1.5mm}
+  \begin{keybox}
+    \small\textbf{6/7 corruptions bloquées avant la BI — 0 faux positif.}
+    Blocage Bronze $=$ \textbf{gain net de 75 à 82\,\%} de durée
+    (Silver et Gold jamais calculés) ; blocage Silver $=$ surcoût léger
+    ($+$3 à $+$7\,\%).
+  \end{keybox}
+  \vspace{0.5mm}
+  {\fontsize{6}{7}\selectfont\color{p8gray}
+   Doublons : supprimés par la déduplication métier Silver avant le
+   contrôle (44\,853 lignes, mesurées a posteriori) — analyse en annexe.
+   En baseline, les KPI faussés sont servis à Superset \textbf{sans aucun
+   signal d'alerte}.\par}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 15 — Limites et perspectives
+% ---------------------------------------------------------------------
+% ORAL:
+% Assumer les limites : c'est un MVP local. Les trois plus importantes :
+% 1) duplicate : la transformation corrige AVANT que le gate ne controle ->
+%    question de gouvernance (corriger silencieusement ou notifier ?) ;
+% 2) late_data : le DAG est bien bloque mais la fenetre temporelle large ne
+%    quantifie que 1,5% des lignes decalees ;
+% 3) contamination inter-runs : des partitions residuelles ont fausse les
+%    KPI baseline de 2 types (les +57% sur fact_evenements) — documente.
+% Perspectives : uniquement celles du memoire, aucune n'est implementee.
+% Transition : conclusion.
+\begin{frame}{Limites et perspectives}
+  \vspace{2mm}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \footnotesize\textbf{\color{accent}Limites actuelles}
+      \begin{itemize}\setlength\itemsep{0.9mm}
+        \item \footnotesize doublons corrigés silencieusement par Silver
+          $\Rightarrow$ non bloqués (6/7)
+        \item \footnotesize données en retard : blocage effectif mais
+          quantification partielle (1,5\,\% des lignes)
+        \item \footnotesize contamination inter-runs par partitions
+          résiduelles (2 baselines affectées)
+        \item \footnotesize surcoût mesuré en durée uniquement
+          (pas de CPU / mémoire)
+        \item \footnotesize dataset synthétique, mono-machine,
+          14 runs séquentiels
+        \item \footnotesize contrats affinés après une campagne
+          intermédiaire (léger biais)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \footnotesize\textbf{\color{p8blue}Améliorations possibles}
+      \begin{itemize}\setlength\itemsep{0.9mm}
+        \item \footnotesize QG pré-déduplication — trancher
+          « corriger ou notifier ? »
+        \item \footnotesize expectation custom
+          \texttt{year(timestamp) = year(partition)}
+        \item \footnotesize observabilité : Prometheus + Grafana + cAdvisor
+        \item \footnotesize nettoyage automatique entre runs de campagne
+        \item \footnotesize format Lakehouse natif : Delta Lake / Iceberg
+          (ACID, \emph{time travel})
+        \item \footnotesize Trino : SQL direct sur MinIO,
+          sans export PostgreSQL
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{2mm}
+  \begin{center}
+    \scriptsize\color{p8gray}
+    Limites documentées et chiffrées dans le mémoire —
+    aucune perspective n'est présentée comme implémentée.
+  \end{center}
+\end{frame}

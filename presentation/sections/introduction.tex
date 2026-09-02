@@ -1,0 +1,151 @@
+% =====================================================================
+% SECTION 1 — Introduction : titre, contexte, objectifs
+% =====================================================================
+
+% ---------------------------------------------------------------------
+% SLIDE 1 — Page de titre
+% ---------------------------------------------------------------------
+% ORAL:
+% Se presenter : Maxime Bronny, M1 Informatique Big Data, Paris 8.
+% Annoncer le sujet en une phrase : construire un mini Lakehouse complet
+% dans lequel la qualite des donnees est verifiee par des contrats
+% executables, capables de STOPPER le pipeline si une donnee est invalide.
+% Annoncer le plan : probleme -> architecture -> realisation ->
+% demonstrations de blocage -> resultats mesures -> limites -> conclusion.
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture, overlay]
+    % Bandeau superieur bleu nuit
+    \fill[p8blue] (current page.north west) rectangle
+      ([yshift=-9mm]current page.north east);
+    % Filet d'accent sous le bandeau
+    \fill[accent] ([yshift=-9mm]current page.north west) rectangle
+      ([yshift=-9.6mm]current page.north east);
+    \node[anchor=west, text=white, font=\bfseries\small]
+      at ([xshift=8mm,yshift=-4.5mm]current page.north west)
+      {Projet tuteuré — Soutenance};
+    \node[anchor=east, text=white!80!p8blue, font=\fontsize{7}{8}\selectfont]
+      at ([xshift=-8mm,yshift=-4.5mm]current page.north east)
+      {Master 1 Informatique — Big Data};
+    % Motif medaillon discret (trois couches)
+    \begin{scope}[shift={([xshift=-24mm,yshift=26mm]current page.south east)}]
+      \fill[bronzecol!75] (0,0)   rectangle (14mm,3.2mm);
+      \fill[silvercol!75] (0,4.4mm) rectangle (14mm,7.6mm);
+      \fill[goldcol!75]   (0,8.8mm) rectangle (14mm,12mm);
+      \node[anchor=west, font=\fontsize{5}{5}\selectfont, text=p8gray]
+        at (15mm,1.6mm)  {Bronze};
+      \node[anchor=west, font=\fontsize{5}{5}\selectfont, text=p8gray]
+        at (15mm,6mm)    {Silver};
+      \node[anchor=west, font=\fontsize{5}{5}\selectfont, text=p8gray]
+        at (15mm,10.4mm) {Gold};
+    \end{scope}
+  \end{tikzpicture}
+
+  \vspace{16mm}
+  \begin{center}
+    {\LARGE\bfseries\color{p8blue} Lakehouse Bronze/Silver/Gold\\[1.2mm]
+      + Data Quality « as code »}\\[3mm]
+    {\large\color{p8gray} MVP de gouvernance Big Data\\[0.8mm]
+      avec \textcolor{accent}{\emph{quality gates} bloquants}}\\[7mm]
+    {\color{p8gray}\rule{0.42\textwidth}{0.4pt}}\\[5mm]
+    {\normalsize\bfseries Maxime BRONNY} {\footnotesize\color{p8gray}(n° 19009314)}\\[1.5mm]
+    {\small Master 1 Informatique — spécialité Big Data}\\[0.8mm]
+    {\small Université Paris 8 Vincennes--Saint-Denis}\\[0.8mm]
+    {\small\color{p8gray} Année universitaire 2025--2026}
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 2 — Contexte et problematique
+% ---------------------------------------------------------------------
+% ORAL:
+% Expliquer que les decisions metier reposent sur des pipelines de donnees
+% alimentes par des sources heterogenes dont la qualite varie.
+% Insister sur le mot "silencieusement" : sans controle bloquant, un pipeline
+% ne tombe pas en erreur sur une donnee fausse, il produit un KPI faux.
+% Le probleme n'est pas la panne, c'est l'absence de panne.
+% Lire la problematique, insister sur les 3 exigences : detection,
+% mesurabilite, reproductibilite.
+% Transition : quels objectifs concrets pour y repondre ?
+\begin{frame}{Contexte et problématique}
+  \vspace{2mm}
+  \begin{center}
+  \begin{tikzpicture}[font=\footnotesize,
+      card/.style={draw=p8gray!60, fill=white, rounded corners=1.2mm,
+        text width=39mm, minimum height=24mm, align=left, inner sep=2.2mm},
+      bigflow/.style={-{Stealth[length=2.6mm]}, line width=1.4pt, accent}]
+    \node[card] (c1) at (0,0)
+      {{\bfseries\color{p8blue}Sources hétérogènes}\\[1mm]
+       \scriptsize CSV, JSON, Parquet\\
+       défauts fréquents : valeurs nulles, doublons, dérive de schéma,
+       valeurs hors plage, retards};
+    \node[card, right=8mm of c1] (c2)
+      {{\bfseries\color{p8blue}Pipeline sans contrôle}\\[1mm]
+       \scriptsize le traitement \textbf{continue} malgré les défauts\\
+       propagation \textcolor{accent}{\textbf{silencieuse}}
+       jusqu'aux couches analytiques};
+    \node[card, right=8mm of c2] (c3)
+      {{\bfseries\color{p8blue}Conséquences}\\[1mm]
+       \scriptsize KPI faux sans signal d'alerte\\
+       perte de confiance dans la BI\\
+       correction tardive et coûteuse};
+    \draw[bigflow] (c1) -- (c2);
+    \draw[bigflow] (c2) -- (c3);
+  \end{tikzpicture}
+  \end{center}
+  \vspace{3mm}
+  \begin{keybox}
+    \small\textbf{Problématique} — Comment mettre en place un Lakehouse
+    Bronze/Silver/Gold intégrant des contrôles de qualité « as code »
+    \textbf{bloquants}, de façon \textbf{reproductible} et \textbf{mesurable},
+    afin de réduire la propagation d'erreurs de données vers la BI,
+    tout en maîtrisant le coût du pipeline ?
+  \end{keybox}
+  \vspace{1mm}
+  \begin{center}
+    \scriptsize\color{p8gray}
+    Détecter au plus tôt \;\textbullet\; chiffrer l'apport réel
+    \;\textbullet\; permettre à un tiers de tout rejouer
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 3 — Objectifs du projet
+% ---------------------------------------------------------------------
+% ORAL:
+% Parcourir rapidement les 8 objectifs (ne pas les lire un a un) :
+% ils forment une chaine complete, de l'ingestion a la restitution.
+% Insister sur les deux objectifs differenciants : BLOQUER (un test qui
+% echoue arrete le pipeline, il ne se contente pas de loguer) et MESURER
+% (une campagne experimentale compare le pipeline avec et sans gouvernance).
+% Transition : voici l'architecture qui reunit tout cela.
+\begin{frame}{Objectifs du projet}
+  \vspace{2.5mm}
+  \begin{center}
+  \begin{tikzpicture}[
+      tile/.style={draw=p8gray!45, fill=white, rounded corners=1mm,
+        text width=31.5mm, minimum height=14.5mm, align=left, inner sep=1.8mm},
+      tbar/.style={line width=1.6pt, p8blue}]
+    \foreach \col/\row/\ttl/\sub in {
+      0/0/Ingérer/{3 formats : CSV, JSONL, Parquet},
+      1/0/Stocker/{objet S3, 3 couches — MinIO},
+      2/0/Transformer/{nettoyage $\to$ modèles métier — Spark},
+      3/0/Valider/{contrats YAML + Great Expectations},
+      0/1/Bloquer/{\textcolor{accent}{\textbf{quality gates bloquants}}},
+      1/1/Orchestrer/{DAG unique paramétrable — Airflow},
+      2/1/Auditer/{trace de chaque run — PostgreSQL},
+      3/1/Restituer/{KPI métier \& qualité — Superset}}{
+      \node[tile] (t\col\row) at (\col*35mm, -\row*18mm)
+        {{\small\bfseries\color{p8blue}\ttl}\\[0.6mm]
+         {\fontsize{6.5}{7.5}\selectfont\color{p8gray}\sub}};
+      \draw[tbar] ([xshift=0.25mm]t\col\row.north west) --
+                  ([xshift=0.25mm]t\col\row.south west);
+    }
+  \end{tikzpicture}
+  \end{center}
+  \vspace{3.5mm}
+  \begin{infobox}
+    \small\textbf{\ldots{} et mesurer l'apport réel :} campagne expérimentale
+    \emph{baseline} (sans quality gates) \emph{vs} \emph{governed} (avec),
+    sur \textbf{7 types de corruption injectés} avec vérité terrain.
+  \end{infobox}
+\end{frame}

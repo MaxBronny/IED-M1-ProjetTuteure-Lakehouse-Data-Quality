@@ -1,0 +1,428 @@
+% =====================================================================
+% SECTION 3 — Realisation : Bronze, contrats, demonstrations,
+%             Silver, Gold, orchestration
+% =====================================================================
+
+% ---------------------------------------------------------------------
+% SLIDE 6 — Pipeline d'ingestion / couche Bronze
+% ---------------------------------------------------------------------
+% ORAL:
+% Presenter les 3 sources : elles sont generees a partir du dataset public
+% Olist (generate_data.py, seed=42, reproductible) pour simuler un contexte
+% realiste : 3 formats, 2 cadences, coherence inter-sources.
+% PRECISER : le volume est volontairement gonfle via --scale (~430 Mo de
+% donnees Olist d'origine -> ~8 Go en campagne) : chaque transaction est
+% augmentee de N-1 lignes synthetiques (Faker) qui reutilisent le catalogue
+% et la distribution des prix, pour une volumetrie representative sans
+% casser la coherence statistique.
+% Bronze = la donnee brute, AUCUNE transformation : on garde la possibilite
+% de rejouer. Partitionnement par le champ de date naturel de chaque source.
+% Idempotence : partitionOverwriteMode=dynamic, on peut relancer sans doublon.
+% Donner l'echelle : ~31 millions de lignes, ~8 Go.
+% Transition : comment sait-on que ce qui entre est conforme ? Les contrats.
+\begin{frame}{Ingestion — couche Bronze}
+  \vspace{2mm}
+  \begin{center}
+  \begin{tikzpicture}[x=1mm, y=1mm, font=\scriptsize,
+      srccard/.style={draw=p8gray!60, fill=white, rounded corners=1.2mm,
+        text width=40mm, minimum height=17mm, align=left, inner sep=2mm},
+      archflow/.style={-{Stealth[length=2.2mm]}, line width=1.1pt, p8gray}]
+    \node[srccard] (sa) at (0,0)
+      {{\bfseries\color{p8blue}Source A — transactions}\\[0.5mm]
+       {\fontsize{6.3}{7.6}\selectfont CSV journalier — 360 MiB\\
+        \ttfamily transactions\_YYYY-MM-DD.csv}};
+    \node[srccard] (sb) at (46,0)
+      {{\bfseries\color{p8blue}Source B — événements}\\[0.5mm]
+       {\fontsize{6.3}{7.6}\selectfont JSONL journalier — 7,3 GiB\\
+        \ttfamily events\_YYYY-MM-DD.jsonl}};
+    \node[srccard] (sc) at (92,0)
+      {{\bfseries\color{p8blue}Source C — catalogue}\\[0.5mm]
+       {\fontsize{6.3}{7.6}\selectfont Parquet mensuel (SCD2) — 36 MiB\\
+        \ttfamily products\_YYYY-MM.parquet}};
+    \node[draw=p8blue, fill=p8blue!7, rounded corners=1.2mm, align=center,
+          inner sep=2mm, text width=52mm] (spark) at (46,-17)
+      {{\bfseries Spark — \texttt{ingest\_bronze.py}}\\
+       {\fontsize{6.3}{7.6}\selectfont lecture au format natif,
+        \textbf{aucune transformation}}};
+    \node[draw=bronzecol, fill=bronzecol!14, rounded corners=1.2mm,
+          align=center, inner sep=2mm, text width=76mm] (minio) at (46,-31)
+      {{\bfseries MinIO — \texttt{s3a://lakehouse/bronze/source\_a|b|c/}}\\
+       {\fontsize{6.3}{7.6}\selectfont Parquet partitionné par la date
+        naturelle de chaque source\\
+        (\texttt{order\_purchase\_timestamp} / \texttt{timestamp} /
+        \texttt{valid\_from})}};
+    \draw[archflow] (sa.south) to[out=-90,in=160] (spark.west);
+    \draw[archflow] (sb.south) -- (spark.north);
+    \draw[archflow] (sc.south) to[out=-90,in=20]  (spark.east);
+    \draw[archflow] (spark.south) -- (minio.north);
+  \end{tikzpicture}
+  \end{center}
+  \vspace{2mm}
+  \begin{center}
+    \scriptsize\color{p8gray}
+    $\approx$\,31 M lignes / $\approx$\,8 Go en Bronze \;\textbullet\;
+    données dérivées d'Olist, \textbf{volume volontairement augmenté}
+    (\texttt{generate\_data.py --scale}, seed fixé) \;\textbullet\;
+    écriture idempotente (\texttt{partitionOverwriteMode=dynamic})
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 7 — Contrats de donnees et Quality Gate Bronze
+% ---------------------------------------------------------------------
+% ORAL:
+% Definir le contrat de donnees : un document VERSIONNE qui dit ce que la
+% donnee doit respecter pour etre promue : colonnes, types, nullabilite,
+% bornes, enumerations, regex. Lisible par un non-developpeur, diffable en
+% revue de code -> "Data Quality as code".
+% Derouler la chaine de droite : le contrat sert de source de verite aux
+% suites d'expectations (format Great Expectations, JSON) ; le moteur
+% validate_bronze.py les evalue ; le code retour fait echouer la tache
+% Airflow ; l'aval n'est pas lance.
+% Preciser la nuance critical/warning : seuls les echecs critiques bloquent.
+% Transition : demonstration reelle d'un blocage Bronze.
+\begin{frame}[fragile]{Contrats de données et Quality Gate Bronze}
+  \vspace{1mm}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \footnotesize\textbf{\color{p8blue}Extrait réel —
+        \texttt{contracts/source\_a.yaml}}
+      \vspace{0.5mm}
+\begin{lstlisting}[style=yamlstyle]
+schema:
+  - name: order_id
+    type: string
+    nullable: false
+  - name: customer_state
+    type: string
+    values:
+      pattern: "^[A-Z]{2}$"
+  - name: price
+    type: double
+    nullable: false
+    constraints:
+      min: 0.0
+  - name: payment_type
+    values:
+      enum: [credit_card, boleto, ...]
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \vspace{1mm}
+      \begin{center}
+      \begin{tikzpicture}[x=1mm, y=1mm, font=\fontsize{6.6}{7.6}\selectfont,
+          qstep/.style={draw=p8gray!70, fill=white, rounded corners=1mm,
+            text width=52mm, align=center, inner sep=1.5mm},
+          archflow/.style={-{Stealth[length=1.8mm]}, line width=0.9pt, p8gray}]
+        \node[qstep] (s1) at (0,0)
+          {\textbf{Contrat YAML} (versionné, 1 par source)};
+        \node[qstep] (s2) at (0,-8.2)
+          {\textbf{Suites d'expectations} (format GE)\\
+           17 / 12 / 12 tests Bronze —
+           \textcolor{accent}{\texttt{critical}} / \texttt{warning}};
+        \node[qstep] (s3) at (0,-16.4)
+          {\textbf{Moteur \texttt{validate\_bronze.py}}\\
+           rapports JSON + HTML horodatés};
+        \node[qstep, draw=accent, fill=accent!7] (s4) at (0,-24.6)
+          {\textbf{Code retour} : 0 = OK \;\textbullet\;
+           \textcolor{accent}{\textbf{1 = échec critique}}
+           \;\textbullet\; 2 = erreur technique};
+        \node[qstep] (s5) at (0,-32.4)
+          {\textbf{Airflow} : tâche \texttt{failed}
+           $\Rightarrow$ aval non exécuté};
+        \draw[archflow] (s1) -- (s2);
+        \draw[archflow] (s2) -- (s3);
+        \draw[archflow] (s3) -- (s4);
+        \draw[archflow] (s4) -- (s5);
+      \end{tikzpicture}
+      \end{center}
+      \vspace{1mm}
+      {\fontsize{6.3}{7.6}\selectfont\color{p8gray}
+       Contraintes portées par les contrats : schéma exact \textbullet{}
+       types \textbullet{} non-nullité \textbullet{} unicité \textbullet{}
+       bornes min/max \textbullet{} énumérations \textbullet{} regex\par}
+    \end{column}
+  \end{columns}
+  \vspace{0.5mm}
+  \begin{keybox}
+    \small\textbf{Idée clé :} une donnée invalide critique
+    \textbf{empêche le pipeline de continuer}.
+  \end{keybox}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 8 — Demonstration du blocage Bronze
+% ---------------------------------------------------------------------
+% ORAL:
+% Demonstration sur un run reel de la campagne : corruption
+% "impossible_value" injectee (prix negatifs ~ -1000, codes etat invalides,
+% modes de paiement inconnus).
+% Derouler le schema : ingestion OK, QG Bronze detecte 8 echecs critiques et
+% passe en failed, tout l'aval reste orange = jamais execute.
+% Point important a l'oral : les deux taches de droite restent vertes :
+% grace a trigger_rule=all_done, les rapports qualite et la ligne d'audit
+% sont TOUJOURS publies, meme quand le pipeline echoue. On sait toujours
+% pourquoi un run s'est arrete.
+% Chiffre : blocage en ~7 min au lieu de ~34 min de run complet.
+\begin{frame}{Démonstration — blocage au Quality Gate Bronze}
+  \vspace{0.5mm}
+  \begin{center}
+  \begin{tikzpicture}[x=1mm, y=1mm]
+    \node[task] (t1) at (0,0)     {init\_\\audit\_runs};
+    \node[task] (t2) at (17.8,0)  {register\_\\run\_start};
+    \node[task] (t3) at (35.6,0)  {ingest\_\\bronze};
+    \node[taskfail] (t4) at (53.4,0) {qg\_\\bronze};
+    \node[taskskip] (t5) at (71.2,0) {transform\_\\silver};
+    \node[taskskip] (t6) at (89,0)   {qg\_\\silver};
+    \node[taskskip] (t7) at (106.8,0){aggregate\_\\gold};
+    \node[task] (t8) at (125.5,4.8)  {upload\_qg\_\\reports};
+    \node[task] (t9) at (125.5,-4.8) {register\_\\run\_end};
+    \foreach \a/\b in {t1/t2,t2/t3,t3/t4,t4/t5,t5/t6,t6/t7}
+      {\draw[flow] (\a) -- (\b);}
+    \draw[flow] (t7.east) -- (t8.west);
+    \draw[flow] (t7.east) -- (t9.west);
+    % Annotations
+    \node[font=\fontsize{6}{7}\selectfont, text=accent, align=center]
+      at (53.4,9.5) {\textbf{échec critique}\\[-0.3mm]
+        \textbf{8 tests bloquants}};
+    \node[font=\fontsize{6}{7}\selectfont, text=warnamber, align=center]
+      at (89,-8.6) {\textbf{jamais exécutées} (\texttt{upstream\_failed})};
+    \node[font=\fontsize{6}{7}\selectfont, text=okgreen, align=center,
+          text width=26mm] at (125.5,13.5)
+      {\textbf{rapports + audit publiés malgré l'échec}};
+    \node[font=\fontsize{6}{7}\selectfont, text=okgreen]
+      at (17.8,9.5) {\textbf{ingestion réussie}};
+  \end{tikzpicture}\\[0.6mm]
+  % Capture reelle (preuve) — vue Graph Airflow, run governed
+  \fbox{\includegraphics[width=0.88\textwidth]{figures/crop_qgb.png}}\\[0.3mm]
+  {\fontsize{6}{7}\selectfont\color{p8gray}
+   Run réel de la campagne :
+   \texttt{exp\_\_impossible\_value\_\_governed} — Airflow 2.9, vue Graph
+   (corruption injectée : prix négatifs, états et paiements invalides)}
+  \end{center}
+  \vspace{0.4mm}
+  \begin{keybox}
+    \small\textbf{Résultat :} la donnée corrompue n'atteint jamais Silver —
+    blocage en $\approx$\,7 min au lieu de $\approx$\,34 min.
+  \end{keybox}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 9 — Transformation Silver et defense en profondeur
+% ---------------------------------------------------------------------
+% ORAL:
+% Colonne gauche : ce que fait reellement transform_silver.py, source par
+% source : normalisation des chaines, typage explicite, rejet des lignes
+% dont les colonnes critiques sont nulles, deduplication CONTROLEE par
+% fenetre row_number sur cle metier (on choisit quelle ligne garder),
+% aplatissement du JSON imbrique de la source B.
+% Colonne droite : pourquoi re-controler apres coup ? Parce que certaines
+% regles ne sont verifiables QU'APRES normalisation : unicite finale,
+% cles etrangeres vers le catalogue, bornes metier strictes, fenetre
+% temporelle. C'est le concept de defense en profondeur.
+% Transition : demonstration d'un blocage au niveau Silver.
+\begin{frame}{Transformation Silver — défense en profondeur}
+  \vspace{0.5mm}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \footnotesize\textbf{\color{p8blue}Nettoyage
+        (\texttt{transform\_silver.py})}
+      \begin{itemize}\setlength\itemsep{1.1mm}
+        \item normalisation des chaînes (espaces, casse, vides $\to$ null)
+        \item typage explicite : \texttt{double}, \texttt{timestamp}
+        \item rejet des lignes à \textbf{nulls critiques}
+        \item déduplication par fenêtre \texttt{row\_number} sur clé métier\\
+          {\fontsize{6.5}{7.5}\selectfont\color{p8gray}%
+           A : \texttt{order\_id}+\texttt{product\_id} —
+           B : \texttt{event\_id} —
+           C : \texttt{product\_id}+\texttt{valid\_from}}
+        \item aplatissement du JSON imbriqué \texttt{metadata} (source B)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \footnotesize\textbf{\color{p8blue}Quality Gate Silver
+        (34 tests)}
+      \begin{itemize}\setlength\itemsep{0.8mm}
+        \item unicité des clés \textbf{après} traitement
+        \item intégrité référentielle :\\
+          {\scriptsize \texttt{product\_id} $\to$ catalogue (source C)}
+        \item bornes métier \textbf{strictes} sur les montants
+        \item fenêtre temporelle sur les \texttt{timestamps}
+      \end{itemize}
+      \vspace{2mm}
+      {\scriptsize\color{p8gray}Règles impossibles à vérifier en Bronze :
+       elles nécessitent des données normalisées et jointes.\par}
+    \end{column}
+  \end{columns}
+  \vspace{1.5mm}
+  \begin{keybox}
+    \footnotesize\textbf{Défense en profondeur :} même si une anomalie
+    passe le contrôle Bronze, le Quality Gate Silver constitue une
+    \textbf{deuxième ligne de défense} avant la couche métier.
+  \end{keybox}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 10 — Demonstration du blocage Silver
+% ---------------------------------------------------------------------
+% ORAL:
+% Deuxieme demonstration, corruption "outlier" : montants multiplies
+% jusqu'a ~40 millions sur price. En Bronze, seule une borne MIN (>= 0)
+% est declaree : des valeurs enormes mais positives passent. C'est
+% exactement le cas d'ecole de la defense en profondeur.
+% Derouler : QG Bronze OK (41 tests passent), transformation Silver OK,
+% QG Silver detecte 3 echecs critiques (44 394 lignes hors bornes),
+% aggregate_gold reste orange : Gold n'est jamais ecrit.
+% La aussi, rapports et audit sont publies.
+\begin{frame}{Démonstration — blocage au Quality Gate Silver}
+  \vspace{0.5mm}
+  \begin{center}
+  \begin{tikzpicture}[x=1mm, y=1mm]
+    \node[task] (t1) at (0,0)     {init\_\\audit\_runs};
+    \node[task] (t2) at (17.8,0)  {register\_\\run\_start};
+    \node[task] (t3) at (35.6,0)  {ingest\_\\bronze};
+    \node[task] (t4) at (53.4,0)  {qg\_\\bronze};
+    \node[task] (t5) at (71.2,0)  {transform\_\\silver};
+    \node[taskfail] (t6) at (89,0)   {qg\_\\silver};
+    \node[taskskip] (t7) at (106.8,0){aggregate\_\\gold};
+    \node[task] (t8) at (125.5,4.8)  {upload\_qg\_\\reports};
+    \node[task] (t9) at (125.5,-4.8) {register\_\\run\_end};
+    \foreach \a/\b in {t1/t2,t2/t3,t3/t4,t4/t5,t5/t6,t6/t7}
+      {\draw[flow] (\a) -- (\b);}
+    \draw[flow] (t7.east) -- (t8.west);
+    \draw[flow] (t7.east) -- (t9.west);
+    \node[font=\fontsize{6}{7}\selectfont, text=okgreen, align=center]
+      at (53.4,9.5) {\textbf{QG Bronze : OK}\\[-0.3mm](bornes min
+        respectées)};
+    \node[font=\fontsize{6}{7}\selectfont, text=accent, align=center]
+      at (89,9.5) {\textbf{échec critique}\\[-0.3mm]
+        \textbf{44\,394 lignes hors bornes}};
+    \node[font=\fontsize{6}{7}\selectfont, text=warnamber, align=center]
+      at (106.8,-8.6) {\textbf{Gold jamais écrit}};
+  \end{tikzpicture}\\[1.2mm]
+  \fbox{\includegraphics[width=0.88\textwidth]{figures/crop_qgs.png}}\\[0.3mm]
+  {\fontsize{6}{7}\selectfont\color{p8gray}
+   Run réel : \texttt{exp\_\_outlier\_\_governed} — montants
+   $\times$\,40 M sur \texttt{price}, positifs donc invisibles pour les
+   bornes \texttt{min} de Bronze}
+  \end{center}
+  \vspace{0.4mm}
+  \begin{keybox}
+    \small\textbf{Résultat :} anomalie indétectable en Bronze, interceptée
+    par la deuxième ligne de défense — Gold reste intègre.
+  \end{keybox}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 11 — Couche Gold
+% ---------------------------------------------------------------------
+% ORAL:
+% Gold = passage d'un modele orient source a un modele oriente METIER :
+% tables agregees pre-calculees, directement interpretables par la BI.
+% Presenter les 4 tables (2 faits partitionnes annee/mois, 2 dimensions).
+% Les volumes affiches sont ceux du run de reference de la campagne.
+% Expliquer l'exposition : les Parquet Gold sont materialises dans
+% PostgreSQL (schema gold, COPY massif) car la stack n'inclut pas Trino ;
+% Superset lit PostgreSQL nativement.
+% Transition : qui pilote tout cela ? Airflow.
+\begin{frame}{Couche Gold — modèles métier}
+  \vspace{2mm}
+  \begin{center}
+  \begin{tikzpicture}[x=1mm, y=1mm, font=\scriptsize,
+      gcard/.style={draw=goldcol, fill=goldcol!10, rounded corners=1.2mm,
+        text width=45mm, minimum height=16mm, align=left, inner sep=2mm},
+      archflow/.style={-{Stealth[length=2.2mm]}, line width=1.1pt, p8gray}]
+    \node[gcard] (g1) at (0,0)
+      {{\bfseries\color{p8blue}\texttt{fact\_transactions}} —
+        86\,052 lignes\\[0.4mm]
+       {\fontsize{6.3}{7.4}\selectfont grain jour $\times$ catégorie
+        $\times$ région\\CA, commandes, fret, montants payés}};
+    \node[gcard] (g2) at (50,0)
+      {{\bfseries\color{p8blue}\texttt{fact\_evenements}} —
+        626 lignes\\[0.4mm]
+       {\fontsize{6.3}{7.4}\selectfont grain jour — événements, sessions,
+        pages vues,\\taux d'abandon panier}};
+    \node[gcard] (g3) at (0,-19)
+      {{\bfseries\color{p8blue}\texttt{dim\_client}} —
+        2\,239\,016 lignes\\[0.4mm]
+       {\fontsize{6.3}{7.4}\selectfont ville, état, nb commandes,
+        première /\\dernière commande, total dépensé}};
+    \node[gcard] (g4) at (50,-19)
+      {{\bfseries\color{p8blue}\texttt{dim\_produit}} —
+        32\,951 lignes\\[0.4mm]
+       {\fontsize{6.3}{7.4}\selectfont dernier état connu du catalogue
+        SCD2,\\catégories pt / en}};
+    \node[draw=p8blue, fill=p8blue!7, rounded corners=1.2mm, align=center,
+          inner sep=2mm, text width=32mm, minimum height=35mm] (pg) at (103,-9.5)
+      {{\bfseries Exposition BI}\\[1mm]
+       {\fontsize{6.3}{7.6}\selectfont \texttt{make export-gold}\\
+        Parquet $\to$ PostgreSQL\\(schéma \texttt{gold}, \texttt{COPY})\\[1.2mm]
+        $\downarrow$\\[1.2mm]
+        \textbf{Superset}\\dashboards métier \& qualité}};
+    \draw[archflow] (g2.east) -- (pg.west|-g2.east);
+    \draw[archflow] (g4.east) -- (pg.west|-g4.east);
+  \end{tikzpicture}
+  \end{center}
+  \vspace{1mm}
+  {\hfill\scriptsize\color{p8gray}volumes du run de référence
+   (données propres)\hspace{2mm}}
+  \vspace{0.5mm}
+  \begin{keybox}
+    \small\textbf{Gold n'est calculée que si les deux quality gates sont
+    passés} : la BI ne consomme que des données déclarées conformes.
+  \end{keybox}
+\end{frame}
+
+% ---------------------------------------------------------------------
+% SLIDE 12 — Orchestration complete
+% ---------------------------------------------------------------------
+% ORAL:
+% Un SEUL DAG de 9 taches orchestre tout : 5 taches metier (les jobs Spark
+% et les 2 QG) encadrees par 4 taches techniques (audit + publication des
+% rapports).
+% Role d'Airflow : sequencement deterministe ; le blocage est NATIF (une
+% tache en echec empeche l'aval) — aucun code de blocage dans les jobs Spark.
+% trigger_rule=all_done sur les taches de fin : rapports et audit publies
+% meme en cas d'echec.
+% Le run_id Airflow est propage a tous les scripts : chaque rapport est
+% nominatif, chaque run laisse une ligne dans audit_runs (avec commit Git).
+% Transition : que voit l'utilisateur final ? Les dashboards.
+\begin{frame}{Orchestration — un DAG Airflow unique}
+  \vspace{1.5mm}
+  \begin{center}
+  \begin{tikzpicture}[x=1mm, y=1mm,
+      taskb/.style={task, draw=p8blue, fill=p8blue!8},
+      taskg/.style={task, draw=p8gray, fill=p8gray!10},
+      taskq/.style={task, draw=accent, fill=accent!10}]
+    \node[taskg] (t1) at (0,0)     {init\_\\audit\_runs};
+    \node[taskg] (t2) at (17.8,0)  {register\_\\run\_start};
+    \node[taskb] (t3) at (35.6,0)  {ingest\_\\bronze};
+    \node[taskq] (t4) at (53.4,0)  {qg\_\\bronze};
+    \node[taskb] (t5) at (71.2,0)  {transform\_\\silver};
+    \node[taskq] (t6) at (89,0)    {qg\_\\silver};
+    \node[taskb] (t7) at (106.8,0) {aggregate\_\\gold};
+    \node[taskg] (t8) at (125.5,4.8)  {upload\_qg\\\_reports};
+    \node[taskg] (t9) at (125.5,-4.8) {register\_\\run\_end};
+    \foreach \a/\b in {t1/t2,t2/t3,t3/t4,t4/t5,t5/t6,t6/t7}
+      {\draw[flow] (\a) -- (\b);}
+    \draw[flow] (t7.east) -- (t8.west);
+    \draw[flow] (t7.east) -- (t9.west);
+    \node[font=\fontsize{6}{7}\selectfont, text=p8gray] at (62,9.3)
+      {\textcolor{p8blue}{$\blacksquare$} jobs Spark \quad
+       \textcolor{accent}{$\blacksquare$} quality gates \quad
+       \textcolor{p8gray}{$\blacksquare$} audit \& rapports};
+  \end{tikzpicture}\\[1.2mm]
+  \fbox{\includegraphics[width=0.92\textwidth]{figures/crop_dag.png}}\\[0.4mm]
+  {\fontsize{6}{7}\selectfont\color{p8gray}
+   Vue Graph réelle du DAG \texttt{lakehouse\_pipeline} (Airflow 2.9)}
+  \end{center}
+  \vspace{0.6mm}
+  \begin{itemize}\setlength\itemsep{0.6mm}
+    \item \small blocage \textbf{natif} : une tâche en échec
+      $\Rightarrow$ aval non exécuté — aucun code de blocage dans les jobs
+    \item \small \texttt{trigger\_rule=all\_done} : rapports qualité et
+      ligne d'audit publiés \textbf{même en cas d'échec}
+    \item \small \texttt{run\_id} propagé partout : rapports nominatifs
+      + trace \texttt{audit\_runs} (commit Git)
+  \end{itemize}
+\end{frame}

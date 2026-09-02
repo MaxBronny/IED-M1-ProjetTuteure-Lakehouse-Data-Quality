@@ -47,7 +47,8 @@ gates*).
 Le projet s'inscrit dans la phase PI2 (avril à juin 2026). La phase PI1
 avait produit le cahier des charges, l'état de l'art et la problématique
 (chapitres 1 à 3 du mémoire). PI2 porte la conception, l'implémentation,
-le protocole expérimental et l'analyse critique (chapitres 4 à 6).
+le protocole expérimental, les résultats et la conclusion (chapitres 4
+à 8).
 
 ## Objectifs
 
@@ -62,9 +63,9 @@ le protocole expérimental et l'analyse critique (chapitres 4 à 6).
   PostgreSQL, même en cas d'échec.
 - Restituer les KPI métier et les KPI qualité dans Superset, puis
   versionner les dashboards sous forme d'archives réimportables.
-- Préparer les conditions d'un protocole expérimental (S7) qui
-  comparera le comportement du pipeline avec et sans *quality gates*
-  face à des corruptions injectées.
+- Mesurer l'apport réel des *quality gates* par un protocole
+  expérimental : comparer le comportement du pipeline avec et sans
+  contrôles face à sept types de corruptions injectées.
 
 ## Stack technique
 
@@ -72,7 +73,7 @@ le protocole expérimental et l'analyse critique (chapitres 4 à 6).
 |---|---|---|
 | MinIO | Stockage objet S3-compatible | `minio/minio:latest` |
 | Apache Spark | Traitement distribué (Bronze, Silver, Gold) | `apache/spark:3.5.3` |
-| Apache Airflow | Orchestration du pipeline | `apache/airflow:2.9.3` |
+| Apache Airflow | Orchestration du pipeline | `apache/airflow:2.9.3-python3.11` |
 | PostgreSQL | Métadonnées Airflow + table `audit_runs` + tables `gold.*` | `postgres:15` |
 | Great Expectations | Tests qualité "as code" (suites JSON) | via `scripts/validate_*.py` |
 | Apache Superset | Dashboards KPI métier et KPI qualité | image custom `lakehouse-superset:latest` (base `apache/superset:latest` + driver `psycopg2`, voir `docker/superset/Dockerfile`) |
@@ -139,14 +140,15 @@ la section « KPI de la couche Gold » plus bas dans ce README.
 
 ## État d'avancement
 
-Le projet est suivi hebdomadairement dans le plan de travail
-opérationnel (`docs/plan_travail_operationnel/`). À la fin de la S7,
-les semaines S1 à S7 sont livrées (jalons J1 à J4 atteints), les
-semaines S8 à S10 sont en attente.
+Le projet a été suivi semaine par semaine dans le plan de travail
+opérationnel (`docs/plan_travail_operationnel/`). Les dix semaines sont
+livrées : S1 à S8 couvrent la construction du pipeline et la campagne
+expérimentale (jalons J1 à J4 atteints), S9 la consolidation du mémoire
+et S10 la préparation de la soutenance.
 
 ### S1 à S5 (livré, jalons J1-J2-J3 atteints)
 
-- **S1** : stack Docker Compose à 7 services, `.env.example`, Makefile,
+- **S1** : stack Docker Compose à 8 services, `.env.example`, Makefile,
   scripts `init_minio.sh` et `init_superset.sh`. Jalon **J1** atteint.
 - **S2** : `spark/jobs/ingest_bronze.py` écrit les trois sources sous
   `s3a://lakehouse/bronze/source_{a,b,c}/` avec partitionnement par
@@ -239,18 +241,20 @@ semaines S8 à S10 sont en attente.
   BI vs run de référence). Conserve uniquement la dernière campagne
   par couple `(type, config)`.
 - **Tableau final 14 runs**. Les sept baselines se terminent en
-  `success` (pipeline tolère silencieusement la corruption et propage
-  jusqu'à Gold). Les sept governed se terminent en `failed` avec
+  `success` (le pipeline tolère silencieusement la corruption et la
+  propage jusqu'à Gold). Six governed se terminent en `failed` avec
   détection structurée : quatre en Bronze (`schema_drift`,
-  `null_spike`, `impossible_value`, `invalid_type`) et trois en Silver
-  (`duplicate`, `outlier`, `late_data`).
+  `null_spike`, `impossible_value`, `invalid_type`) et deux en Silver
+  (`outlier`, `late_data`). Le septième (`duplicate`) termine en
+  `success` : la corruption est corrigée par la déduplication Silver
+  avant le quality gate (voir S8 et la section Limites).
 - **Six campagnes successives** ont été nécessaires pour aboutir.
   Chacune a révélé un obstacle distinct (OOM parallèle, pollution
   inter-runs des couches MinIO, OOM séquentiel, écrasement de schéma
   `metadata` par Spark JSON, intolérance aux types incompatibles dans
   `validate_bronze`, parsing pyarrow strict sur JSONL hétérogène). Le
   journal détaillé des six campagnes et des fixes appliqués est repris
-  dans le chapitre 5 du mémoire.
+  dans les chapitres 6 à 8 du mémoire.
 - **Fixes pipeline issus de la campagne**.
   `spark/jobs/transform_silver.py` rend l'extraction de `metadata`
   défensive (vérification `StructType` avant accès, fallback sur
@@ -263,12 +267,10 @@ semaines S8 à S10 sont en attente.
   d'un `max_value` sur les champs numériques et d'une fenêtre
   temporelle, sans modification des règles existantes.
 
-### S8 (partiellement livré)
+### S8 (livré)
 
 Tâches S8 du plan opérationnel découpées en deux blocs : *analyse
-des résultats* et *corrections mineures du pipeline*. Les blocs 1 à
-4 ci-dessous sont terminés, la rédaction du chapitre 5 du mémoire
-et le chapitre conclusion restent à faire.
+des résultats* et *corrections mineures du pipeline*.
 
 - **Analyse quantitative des 14 runs** (`scripts/analyze_s8_results.py`).
   Recalcule par type de corruption : taux de détection binaire (DAG
@@ -280,7 +282,7 @@ et le chapitre conclusion restent à faire.
   et 4 graphiques dans `experiments/figures/`
   (`detection_per_type.png`, `kpi_delta_baseline.png`,
   `duration_compare.png`, `violations_count.png`). L'analyse cas par
-  cas des 7 types est développée dans le chapitre 5 du mémoire.
+  cas des 7 types est développée dans le chapitre 7 du mémoire.
 - **Corrections mineures du pipeline post-analyse** (4 fixes
   ciblés). `scripts/validate_bronze.py` : (1) la branche datetime de
   `expect_column_values_to_be_between` accumule maintenant les
@@ -314,16 +316,20 @@ et le chapitre conclusion restent à faire.
   `excess_silver_dropped_dedup_a = 44 853` (= manifest exact). Le
   bilan détaillé, les trois statuts possibles d'une corruption
   (détectée par QG, corrigée silencieusement, non détectée), et
-  la décision Option A retenue pour `late_data` sont développés dans
-  le chapitre 5 du mémoire.
+  la décision retenue pour `late_data` (fenêtre conservée, règle
+  plus stricte documentée en perspective) sont développés dans les
+  chapitres 7 et 8 du mémoire.
 
-### S8 (à faire) à S10
+### S9 et S10 (livré)
 
-- **S8 (reste à faire)** : rédaction du chapitre 5 (résultats
-  expérimentaux + analyse) et démarrage du chapitre 6 (conclusion,
-  limites, perspectives).
-- **S9** : consolidation du mémoire PI2.
-- **S10** : soutenance.
+- **S9** : consolidation du mémoire PI2 (`docs/memoire_pi2/`), huit
+  chapitres : introduction, problématique, état de l'art, conception,
+  implémentation, expérimentations, résultats, conclusion. Les
+  captures d'écran utilisées dans le mémoire sont versionnées sous
+  `docs/figures_memoire/`.
+- **S10** : préparation de la soutenance. Diaporama Beamer dans
+  `presentation/` (16 slides principales et 9 annexes, avec le texte
+  d'oral `discours_oral.pdf`).
 
 ## Prérequis
 
@@ -361,7 +367,7 @@ nécessaires pour exécuter le DAG Airflow complet ou les cibles S6.
   sources Bronze validées ensemble) ; un fichier
   `docker-compose.override.yml` non versionné permet de porter la
   limite à `48g` pour les machines disposant d'au moins 48 Go de
-  RAM disponible. Voir le chapitre 5 du mémoire pour le détail des
+  RAM disponible. Voir le chapitre 6 du mémoire pour le détail des
   campagnes expérimentales.
 - **Dépendances Python des scripts hôte**. Les cibles `make
   validate-bronze`, `make test-qg-silver-differential` et plusieurs
@@ -730,7 +736,7 @@ Comparés en baseline (sans QG) vs gouverné (QG actifs) :
 │   └── dashboards/
 │       ├── kpi_metier.zip                 # Dashboard KPI métier exporté (format natif Superset, réimportable)
 │       └── kpi_qualite.zip                # Dashboard KPI qualité exporté (format natif Superset, réimportable)
-├── tests/                                 # Tests et validations (lancés via le Makefile, voir section Tests du README)
+├── tests/                                 # Tests et validations (lancés via le Makefile, voir « Commandes Make disponibles »)
 │   ├── test_qg_corrupted.py               # Démonstration : supprime volontairement une colonne de source A et vérifie que le quality gate Bronze bloque le pipeline
 │   ├── test_qg_silver_differential.py     # Démonstration : une transaction avec product_id orphelin passe Bronze mais est bloquée par le quality gate Silver
 │   ├── test_audit_runs_failure.py         # Vérification : la table audit_runs reçoit une ligne complète même quand une étape du DAG échoue
@@ -748,10 +754,16 @@ Comparés en baseline (sans QG) vs gouverné (QG actifs) :
 │   ├── figures/                           # S8 : 4 graphiques matplotlib comparatifs (detection, KPI delta, durée, violations)
 │   └── logs/                              # S7 : logs des campagnes orchestrées par run_experiments.py (gitignored)
 ├── reports/                               # Rapports locaux des quality gates (gitignored)
+├── presentation/
+│   ├── presentation.tex                   # Diaporama de soutenance (Beamer) : 16 slides principales + 9 annexes
+│   ├── sections/                          # Une section LaTeX par partie du diaporama
+│   ├── figures/                           # Captures et graphiques utilisés dans les slides
+│   └── discours_oral.tex                  # Texte à dire à l'oral, slide par slide
 └── docs/
     ├── cahier_des_charges/                # Cahier des charges PI1 (sources LaTeX + PDF compilé)
     ├── documentation_technique/           # Documentation technique complémentaire
     ├── memoire_pi2/                       # Mémoire PI2 (sources LaTeX + PDF)
+    ├── figures_memoire/                   # Captures d'écran intégrées au mémoire (MinIO, Airflow, Superset, Spark UI)
     ├── plan_travail_operationnel/         # Plan opérationnel semaine par semaine
     ├── schema_execution_scripts_v3.pdf    # Schéma chronologique d'exécution des scripts du pipeline Lakehouse (vectoriel, intégré au mémoire)
     ├── schema_execution_scripts_v3.png    # Idem, rendu PNG haute résolution
@@ -760,14 +772,15 @@ Comparés en baseline (sans QG) vs gouverné (QG actifs) :
 
 ## Limites actuelles et suite prévue
 
-Le projet est un MVP pédagogique. À la fin S6, plusieurs limites sont
-connues et volontairement laissées en l'état :
+Le projet est un MVP pédagogique. Les limites suivantes sont connues et
+assumées :
 
-- **Une seule exécution bout-en-bout de référence**. Le run
-  `e2e_20260417_183142` est le seul run complet qui valide la chaîne
-  sur données propres. La reproductibilité n'est pas testée en CI :
-  les cibles `test-qg-*`, `test-audit-runs-failure` et `test-e2e` ne
-  sont exécutées qu'à la main.
+- **Pas d'intégration continue**. Deux runs complets sur données
+  propres servent de référence (`e2e_20260417_183142` pour la chaîne
+  S5, `e2e_test_20260421_181824` pour les KPI de la campagne). La
+  reproductibilité n'est pas testée en CI : les cibles `test-qg-*`,
+  `test-audit-runs-failure` et `test-e2e` ne sont exécutées qu'à la
+  main.
 - **Fragilité environnementale**. Le run de référence n'a pu aboutir
   qu'après plusieurs ajustements runtime : OOM killer sur le
   scheduler, permissions sur `reports/`, GID du socket Docker. Les
@@ -795,7 +808,7 @@ connues et volontairement laissées en l'état :
   duplicate, exactement le nombre injecté selon le manifest. Cette
   distinction entre *violation contractuelle bloquante* et
   *correction silencieuse par transformation* est développée en
-  détail dans le chapitre 5 du mémoire.
+  détail dans le chapitre 8 du mémoire.
 - **Détection partielle de `late_data`**. La fenêtre temporelle
   `[2023-04-01, 2025-04-30]` calibrée pour ne pas casser le golden
   path n'attrape que ~1.5 % des décalages (8 515 sur 560 255).
@@ -805,30 +818,35 @@ connues et volontairement laissées en l'état :
   amélioration post-analyse non activée — l'activer changerait le
   protocole expérimental et ne pourrait pas être comparé aux
   résultats actuels.
+- **Contamination entre runs de campagne**. Les 14 runs écrivent
+  dans le même bucket et `partitionOverwriteMode=dynamic` n'écrase
+  que les partitions reproduites par le run courant. Des partitions
+  résiduelles (année 2022, laissées par le baseline `late_data`) ont
+  été relues par les deux baselines suivants et faussent leur écart
+  KPI sur `fact_evenements` (`impossible_value`, `invalid_type`).
+  `make clean-experiments` corrige le problème mais n'a pas été
+  appliqué entre chaque run de la campagne 7, par manque de temps.
 - **Pas de métrique CPU/RAM par run**. Le coût de la gouvernance
   est mesuré uniquement par la durée DAG (`relative_duration_pct`
   dans `metrics_summary.csv`). Mesures système hors périmètre PI2.
-- **Mémoire PI2 partiellement rédigé**. Le chapitre 4 (conception et
-  implémentation) est terminé. Le chapitre 5 (protocole expérimental
-  et résultats S7-S8) est en cours. Le chapitre 6 (conclusion,
-  limites, perspectives) sera démarré sur la fin S8 et finalisé en
-  S9.
 
-Les semaines restantes du planning (fin S8 à S10) adressent
-directement ces limites : finalisation du chapitre résultats en
-intégrant l'analyse S8 et le bilan honnête sur `duplicate`,
-consolidation du mémoire en S9, soutenance en S10.
+Ces limites, le surcoût du dispositif et les perspectives (quality gate
+avant déduplication, format Lakehouse natif type Delta Lake ou Iceberg,
+Trino, observabilité) sont discutés dans le chapitre 8 du mémoire.
 
 ## Documentation
 
-Toute la documentation du dépôt est centralisée dans **ce README** (un
-seul fichier `.md`). Les documents LaTeX et les artefacts d'expérimentation
-complètent l'ensemble :
+Toute la documentation du dépôt est centralisée dans **ce README**. Les
+documents LaTeX et les artefacts d'expérimentation complètent l'ensemble :
 
 - **Mémoire PI2** : `docs/memoire_pi2/` (sources LaTeX + PDF). C'est le
-  document de référence : il développe la conception, le protocole
-  expérimental S7 et l'analyse des résultats S8 (chapitre 5), avec le
-  journal détaillé des six campagnes et des correctifs.
+  document de référence : conception (chapitre 4), implémentation (5),
+  protocole expérimental (6), résultats (7), conclusion avec limites et
+  perspectives (8). Les captures d'écran qu'il intègre sont dans
+  `docs/figures_memoire/`.
+- **Diaporama de soutenance** : `presentation/` (sources Beamer +
+  `presentation.pdf`, texte d'oral slide par slide dans
+  `discours_oral.pdf`).
 - **Cahier des charges (PI1)** : `docs/cahier_des_charges/` (PDF + LaTeX).
 - **Documentation technique** : `docs/documentation_technique/`.
 - **Plan de travail opérationnel** : `docs/plan_travail_operationnel/` (PDF + `.tex`).
@@ -841,7 +859,8 @@ complètent l'ensemble :
 - **Résultats expérimentaux (données brutes)** : `experiments/results.csv`,
   `experiments/analysis/metrics_summary.csv`, et les figures
   `experiments/figures/{detection_per_type,kpi_delta_baseline,duration_compare,violations_count}.png`.
-  Lecture analysée : chapitre 5 du mémoire et sections S7/S8 ci-dessus.
+  Lecture analysée : chapitres 7 et 8 du mémoire et sections S7/S8
+  ci-dessus.
 - **Dashboards Superset** : ZIP réimportables
   `superset/dashboards/kpi_metier.zip` et `kpi_qualite.zip` (réimport via
   l'UI Superset, *Settings -> Import dashboards*, ou l'API).

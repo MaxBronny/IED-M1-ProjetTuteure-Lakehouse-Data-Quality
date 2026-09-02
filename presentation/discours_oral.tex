@@ -1,0 +1,425 @@
+% =====================================================================
+% Nom : presentation/discours_oral.tex
+% Rôle : Texte à dire à l'oral, slide par slide (16 slides principales).
+% Auteur : Maxime BRONNY
+% Usage : pdflatex discours_oral.tex
+% =====================================================================
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[top=2.2cm, bottom=2.2cm, left=2.2cm, right=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{enumitem}
+\usepackage[colorlinks=true, linkcolor=blue!55!black]{hyperref}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+\definecolor{p8blue}{RGB}{23,51,94}
+\definecolor{accent}{RGB}{176,52,44}
+\definecolor{grisdoux}{RGB}{92,101,112}
+
+\newtcolorbox{conseil}{colback=p8blue!5, colframe=p8blue, boxrule=0.5pt,
+  arc=1mm, left=2mm, right=2mm, top=1mm, bottom=1mm}
+
+% En-tete de chaque slide : numero, titre, ce qu'on voit, duree
+\newcommand{\slide}[4]{%
+  \vspace{1.2em}
+  {\noindent\color{p8blue}\rule{\textwidth}{0.8pt}}\\[-0.2em]
+  {\Large\bfseries\color{p8blue} Slide #1 — #2}\\[0.2em]
+  {\small\color{grisdoux} À l'écran : #3 \hfill Durée indicative : #4}
+  \vspace{0.4em}
+}
+\newcommand{\transition}[1]{%
+  \vspace{0.3em}
+  {\small\itshape\color{accent} $\rightarrow$ Transition : #1}
+}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries\color{p8blue} Texte de soutenance — slide par slide}\\[2mm]
+  {\large Lakehouse Bronze/Silver/Gold + Data Quality « as code »}\\[1mm]
+  {\small\color{grisdoux} Maxime Bronny — M1 Informatique Big Data —
+   Université Paris 8 — 2025--2026}\\[1mm]
+  {\footnotesize\color{grisdoux} Document de préparation personnel —
+   16 slides principales, durée totale $\approx$ 15 minutes}
+\end{center}
+\vspace{1mm}
+\hrule
+
+\begin{conseil}
+\textbf{Mode d'emploi.} Version resserrée : une idée par paragraphe, un
+chiffre fort par slide, pas de commentaire sur la slide elle-même. À
+apprendre par blocs d'idées, pas mot à mot. Les mots en gras sont ceux à
+appuyer à la voix. Durées indicatives, à ajuster au temps officiel.
+\end{conseil}
+
+% ---------------------------------------------------------------------
+\slide{1}{Page de titre}{titre du projet, nom, formation, année}{25 s}
+
+Bonjour à toutes et à tous. Je m'appelle Maxime Bronny, étudiant en
+Master 1 Informatique, parcours Big Data, à l'Université Paris 8.
+
+Mon projet tuteuré porte sur un \textbf{Lakehouse} en trois couches —
+Bronze, Silver, Gold — dont la qualité des données est vérifiée par des
+contrôles écrits sous forme de code, versionnés, et \textbf{bloquants} :
+une donnée non conforme arrête le pipeline.
+
+Plan : le problème, l'architecture, la réalisation avec deux
+démonstrations de blocage, les résultats mesurés, les limites, et la
+conclusion.
+
+\transition{Le problème de départ.}
+
+% ---------------------------------------------------------------------
+\slide{2}{Contexte et problématique}{trois cartes reliées par des
+flèches, encadré de la problématique}{1 min}
+
+Les décisions d'une organisation reposent sur des tableaux de bord,
+alimentés par des pipelines de données. Ces pipelines reçoivent des
+sources hétérogènes — CSV, JSON, Parquet — dont la qualité varie :
+valeurs manquantes, doublons, colonnes renommées, valeurs aberrantes,
+fichiers en retard.
+
+Le problème n'est pas que ces défauts existent, c'est qu'un pipeline
+classique \textbf{continue} malgré eux. Il ne plante pas : il produit un
+chiffre faux, et personne n'est prévenu. Le mot clé, c'est
+\textbf{silencieusement}.
+
+D'où ma problématique : comment mettre en place un Lakehouse
+Bronze/Silver/Gold avec des contrôles de qualité « as code » bloquants,
+de façon reproductible et mesurable, pour réduire la propagation
+d'erreurs vers la BI, en maîtrisant le coût du pipeline ?
+
+Trois exigences : \textbf{détecter} au plus tôt, \textbf{mesurer}
+l'apport réel, et permettre à un tiers de \textbf{tout rejouer}.
+
+\transition{Les objectifs que je me suis fixés.}
+
+% ---------------------------------------------------------------------
+\slide{3}{Objectifs du projet}{huit tuiles, encadré « mesurer l'apport
+réel »}{35 s}
+
+Huit objectifs qui forment une chaîne complète : ingérer trois formats,
+stocker en trois couches, transformer jusqu'aux modèles métier, valider
+par des contrats, \textbf{bloquer} — un test qui échoue arrête le
+pipeline, il ne se contente pas d'un log —, orchestrer avec un seul DAG,
+auditer chaque exécution, et restituer dans des dashboards.
+
+Et un neuvième, qui donne sa valeur scientifique au projet :
+\textbf{mesurer}, par une campagne qui compare le pipeline avec et sans
+contrôles, sur sept types de corruption injectés.
+
+\transition{L'architecture qui réunit tout cela.}
+
+% ---------------------------------------------------------------------
+\slide{4}{Architecture globale du MVP}{schéma horizontal Sources →
+Bronze → QG → Silver → QG → Gold → Exposition, bandes technologiques}{1 min 15}
+
+De gauche à droite : trois sources hétérogènes entrent telles quelles en
+\textbf{Bronze}, la donnée brute — on ne modifie rien, on peut toujours
+rejouer. Premier \textbf{quality gate}. Si la donnée respecte le contrat,
+elle passe en \textbf{Silver} : nettoyée, typée, dédupliquée. Deuxième
+quality gate. Puis \textbf{Gold}, les modèles métier, exposés via
+PostgreSQL à Superset.
+
+Le point clé, ce sont les deux boîtes rouges : les gates sont
+\textbf{entre} les couches, pas à la fin. Un échec critique stoppe le
+DAG, et la couche suivante n'est \textbf{jamais écrite} avec des données
+non conformes. Ce sont les contrats YAML et les suites Great Expectations
+qui pilotent ces deux gates.
+
+En dessous, les technologies : MinIO pour le stockage objet, Spark pour
+les trois jobs, Airflow pour l'orchestration, PostgreSQL pour l'audit,
+le tout dans Docker Compose — huit services, en local, reproductible.
+
+\transition{La stack, rapidement.}
+
+% ---------------------------------------------------------------------
+\slide{5}{Stack technique}{tableau technologie / rôle / dans le projet}{50 s}
+
+Deux points. Tout est open source, images officielles, aucun cloud : le
+projet se relance avec deux commandes, \texttt{make up} et \texttt{make
+init}, les secrets étant externalisés dans un fichier \texttt{.env}.
+
+Et une précision sur Great Expectations. Il faut distinguer deux choses.
+D'un côté le \textbf{format} : des fichiers JSON qui décrivent les
+tests — « le prix doit être positif », « l'identifiant ne doit pas être
+nul ». C'est la recette. De l'autre, le \textbf{logiciel} Great
+Expectations lui-même, qui lit ces fichiers et exécute les tests. C'est
+le cuisinier.
+
+J'ai gardé les recettes — six suites, quarante-et-un tests en Bronze,
+trente-quatre en Silver — mais pas le cuisinier officiel : j'ai écrit un
+petit programme pandas de trois cents lignes qui lit les mêmes fichiers
+et exécute les tests. Pourquoi ? Parce qu'installer le logiciel complet
+dans le conteneur Airflow m'aurait obligé à modifier l'image officielle
+d'Airflow, avec un vrai risque de casser Airflow lui-même à cause de
+bibliothèques incompatibles.
+
+Ce que j'y perds, je le sais : le logiciel officiel compte tout seul le
+nombre exact de lignes en anomalie, et sait exécuter les tests sur
+Spark plutôt qu'en mémoire. Mais mes recettes sont au bon format : le
+jour où je veux la version officielle, je n'ai rien à réécrire.
+
+\transition{La réalisation, en suivant la donnée. D'abord l'ingestion.}
+
+% ---------------------------------------------------------------------
+\slide{6}{Ingestion — couche Bronze}{trois cartes sources → Spark →
+MinIO, ligne de chiffres}{50 s}
+
+Trois sources. A : des transactions e-commerce en CSV journalier, 360
+mégaoctets. B : des événements utilisateurs en JSON Lines journalier, la
+plus grosse, 7,3 gigaoctets. C : un catalogue produits en Parquet
+mensuel, avec un historique SCD2.
+
+Elles sont dérivées d'un jeu public réel, Olist, et j'ai
+\textbf{volontairement gonflé le volume} : chaque transaction d'origine
+est augmentée de lignes synthétiques qui réutilisent le catalogue et la
+distribution des prix. On passe de 430 mégaoctets à \textbf{8
+gigaoctets, 31 millions de lignes}.
+
+Le job Spark écrit chaque source en Parquet dans MinIO, \textbf{sans
+aucune transformation}, partitionnée par sa date naturelle, de façon
+idempotente.
+
+\transition{Comment sait-on que ce qui entre est conforme ? Les contrats.}
+
+% ---------------------------------------------------------------------
+\slide{7}{Contrats de données et Quality Gate Bronze}{extrait YAML à
+gauche, chaîne de validation à droite, encadré « idée clé »}{1 min 15}
+
+Un contrat de données est un document \textbf{versionné} qui dit ce que
+la donnée doit respecter pour passer à la couche suivante. À gauche, un
+extrait réel : \texttt{order\_id} non nul, code d'état en deux lettres
+majuscules, prix positif, mode de paiement dans une liste fermée. En
+YAML, c'est lisible par un non-développeur et relu en revue de code :
+c'est la « Data Quality as code ».
+
+À droite, la chaîne d'exécution. Le contrat sert de source de vérité à
+une suite d'expectations, où chaque test a une sévérité,
+\textbf{critique} ou avertissement. Le moteur les évalue, produit un
+rapport JSON et HTML, et renvoie un \textbf{code retour} : zéro si tout
+passe, un s'il y a un échec critique, deux en cas d'erreur technique.
+
+Airflow reçoit ce code : différent de zéro, la tâche échoue et l'aval
+n'est pas exécuté. \textbf{Une donnée invalide critique empêche le
+pipeline de continuer.}
+
+\transition{Sur un run réel.}
+
+% ---------------------------------------------------------------------
+\slide{8}{Démonstration — blocage au Quality Gate Bronze}{chaîne des 9
+tâches avec statuts, capture Airflow réelle, encadré résultat}{1 min}
+
+Run réel de ma campagne, corruption « valeurs impossibles » : prix
+négatifs, codes d'état invalides, modes de paiement inconnus.
+
+L'audit démarre, l'ingestion Bronze réussit — Bronze accepte tout. Le
+\textbf{quality gate Bronze détecte huit tests critiques en échec} et
+passe en rouge. Tout l'aval — Silver, son gate, Gold — reste en orange :
+\textbf{jamais exécuté}. En dessous, la capture Airflow du même run.
+
+Les deux tâches de droite sont vertes malgré l'échec : publication des
+rapports et clôture de l'audit s'exécutent \textbf{quoi qu'il arrive}. On
+sait toujours pourquoi un run s'est arrêté.
+
+Côté coût : \textbf{sept minutes}, contre \textbf{trente-quatre} pour le
+même run sans contrôle.
+
+\transition{Si une anomalie passe le premier contrôle, il reste Silver.}
+
+% ---------------------------------------------------------------------
+\slide{9}{Transformation Silver — défense en profondeur}{deux colonnes :
+nettoyage / QG Silver, encadré « défense en profondeur »}{1 min}
+
+Silver, c'est le nettoyage : normalisation des chaînes, types explicites
+— doubles pour les montants, timestamps pour les dates —, rejet des
+lignes à colonnes critiques nulles, déduplication par fenêtre
+\texttt{row\_number} sur une clé métier, et aplatissement du JSON
+imbriqué pour la source B.
+
+Pourquoi un deuxième contrôle après ? Parce que certaines règles ne sont
+\textbf{vérifiables qu'après nettoyage} : l'unicité finale des clés,
+l'intégrité référentielle — chaque produit vendu existe-t-il dans le
+catalogue ? —, des bornes métier strictes, une fenêtre temporelle. Sur
+des données brutes non jointes, ces règles n'ont pas de sens.
+
+C'est la \textbf{défense en profondeur} : même si une anomalie passe
+Bronze, Silver est une deuxième ligne de défense avant la couche métier.
+
+\transition{Un run réel le démontre.}
+
+% ---------------------------------------------------------------------
+\slide{10}{Démonstration — blocage au Quality Gate Silver}{chaîne des 9
+tâches, capture Airflow, encadré résultat}{50 s}
+
+Corruption « valeurs aberrantes » : des montants multipliés jusqu'à
+\textbf{quarante millions} sur le prix.
+
+Le quality gate Bronze est \textbf{vert} — logique, il ne déclare qu'une
+borne minimale, le prix doit être positif, et quarante millions est
+positif. La transformation Silver passe. Le \textbf{quality gate Silver},
+avec ses bornes strictes, détecte \textbf{44\,394 lignes hors bornes},
+trois tests critiques, et Gold n'est jamais calculé.
+
+Une anomalie invisible pour le premier contrôle, interceptée par le
+second : la couche métier reste intègre.
+
+\transition{Quand tout passe, on arrive à Gold.}
+
+% ---------------------------------------------------------------------
+\slide{11}{Couche Gold — modèles métier}{quatre cartes de tables, boîte
+Exposition BI, encadré}{50 s}
+
+Gold, c'est le passage d'un modèle orienté source à un modèle orienté
+\textbf{métier} : des tables agrégées, pré-calculées, directement
+interprétables.
+
+Quatre tables : \texttt{fact\_transactions}, au grain jour, catégorie,
+région — chiffre d'affaires, commandes, frais de port, 86\,000 lignes ;
+\texttt{fact\_evenements}, un fait journalier avec le taux d'abandon de
+panier ; \texttt{dim\_client}, 2,2 millions de clients ;
+\texttt{dim\_produit}, le dernier état du catalogue.
+
+La stack n'ayant pas de moteur SQL au-dessus de MinIO, je matérialise
+ces tables dans PostgreSQL par copie massive, et Superset lit PostgreSQL.
+
+\textbf{Gold n'est calculée que si les deux quality gates sont passés} :
+la BI ne consomme que des données déclarées conformes.
+
+\transition{Qui pilote l'enchaînement ? Airflow.}
+
+% ---------------------------------------------------------------------
+\slide{12}{Orchestration — un DAG Airflow unique}{chaîne colorée des 9
+tâches, capture de la vue Graph, trois puces}{50 s}
+
+Un seul DAG, neuf tâches : cinq tâches métier — trois jobs Spark, deux
+quality gates — encadrées par quatre tâches techniques d'audit et de
+publication.
+
+Trois points. Le blocage est \textbf{natif} : aucun code de blocage dans
+les jobs, c'est le comportement par défaut d'Airflow quand une tâche
+échoue. Les deux tâches de fin sont en \texttt{all\_done} : rapports et
+audit sont \textbf{toujours} publiés, même après un échec. Et
+l'identifiant du run est propagé partout : chaque rapport porte son nom,
+et \texttt{audit\_runs} enregistre statut, volumes par couche et
+\textbf{commit Git} du code exécuté.
+
+\transition{Ce que voit l'utilisateur final.}
+
+% ---------------------------------------------------------------------
+\slide{13}{Dashboards Superset — restitution}{deux captures : KPI métier
+à gauche, KPI qualité à droite}{45 s}
+
+Deux dashboards réellement produits. À gauche, le \textbf{métier},
+alimenté par Gold : chiffre d'affaires total, nombre de transactions, CA
+par catégorie, évolution mensuelle. À droite, la \textbf{qualité},
+alimentée par l'audit et les rapports des gates : fraîcheur du pipeline,
+volumes par couche et par jour, complétude et doublons par source, taux
+d'échec des tests par couche.
+
+La \textbf{même plateforme} sert le métier qui pilote et l'équipe data
+qui supervise.
+
+\transition{Le pipeline fonctionne. Mais la gouvernance apporte-t-elle
+vraiment quelque chose ? Je l'ai mesuré.}
+
+% ---------------------------------------------------------------------
+\slide{14}{Validation expérimentale — 7 corruptions injectées}{tableau
+des sept types, encadré 6/7, note sur les doublons}{1 min 45}
+
+Le protocole : un script injecte \textbf{sept types de corruption} —
+dérive de schéma, valeurs nulles, valeurs impossibles, types invalides,
+valeurs aberrantes, retards, doublons — et produit un \textbf{manifest},
+la liste exacte de ce qui a été abîmé : ma vérité terrain. Chaque type
+est exécuté deux fois avec le même DAG, en \textbf{baseline} sans gates
+et en \textbf{governed} avec gates. Quatorze runs, le 28 avril 2026.
+
+Résultat : quatre corruptions bloquées dès \textbf{Bronze}, deux en
+\textbf{Silver}. Quand le blocage a lieu en Bronze, le run gouverné est
+\textbf{75 à 82 pour cent plus court} que la baseline — on ne calcule
+jamais Silver ni Gold sur trente millions de lignes. La gouvernance est
+un gain net. En Silver, le surcoût est de trois à sept pour cent.
+
+Sans gouvernance, les KPI servis au dashboard sont faussés — jusqu'à
+\textbf{plus 31 pour cent} de chiffre d'affaires — \textbf{sans aucun
+signal d'alerte}.
+
+Dernière ligne, les doublons : non bloqués, parce que la déduplication
+de Silver les supprime \textbf{avant} le contrôle. Corrigés
+silencieusement, pas détectés. Mesurés a posteriori : 44\,853 lignes en
+trop, exactement le nombre injecté. Le score honnête est donc \textbf{six
+sur sept}. Et zéro faux positif sur données propres.
+
+\transition{Ce cas m'amène aux limites.}
+
+% ---------------------------------------------------------------------
+\slide{15}{Limites et perspectives}{deux colonnes : limites actuelles /
+améliorations possibles}{1 min 15}
+
+Trois limites principales, assumées.
+
+Les doublons : une interaction entre une transformation légitime et la
+validation qui suit. La vraie question est de gouvernance — quand un
+pipeline a-t-il le droit de corriger silencieusement, et quand doit-il
+notifier ?
+
+Les retards : le pipeline est bloqué, mais la fenêtre temporelle du
+contrat est large, je ne compte que 1,5 pour cent des lignes décalées.
+Blocage correct, quantification partielle.
+
+Une \textbf{contamination entre runs} : les quatorze runs écrivent dans
+le même bucket, et Spark n'écrase que les partitions reproduites. Des
+partitions résiduelles ont faussé deux mesures de KPI en baseline.
+Documenté, avec une procédure de nettoyage que je n'avais pas appliquée
+entre chaque run.
+
+S'y ajoutent un surcoût mesuré en durée seulement, un dataset synthétique,
+et des contrats affinés après une campagne intermédiaire.
+
+Les perspectives en découlent : un quality gate avant la déduplication,
+une expectation personnalisée pour les retards, de l'observabilité avec
+Prometheus et Grafana, un nettoyage automatique entre runs, et un format
+Lakehouse natif — Delta Lake ou Iceberg — dont les transactions ACID
+supprimeraient la contamination. Rien de tout cela n'est implémenté.
+
+\transition{Pour conclure.}
+
+% ---------------------------------------------------------------------
+\slide{16}{Conclusion}{trois questions / réponses, bandeau « Questions »}{50 s}
+
+Ce que j'ai construit : un Lakehouse Bronze/Silver/Gold complet et
+reproductible, orchestré par Airflow, protégé par deux quality gates,
+audité run par run.
+
+Ce que ça résout : la \textbf{propagation silencieuse} de données
+défectueuses. Une donnée non conforme bloque le pipeline avant les
+dashboards, et laisse un rapport et une trace d'audit.
+
+Ce que ça démontre : qu'une gouvernance de données peut être
+\textbf{mesurée} — six corruptions sur sept bloquées, zéro faux positif,
+75 à 82 pour cent de temps de calcul économisé par le blocage précoce —
+avec des limites identifiées et chiffrées.
+
+Merci de votre attention. Je suis à votre disposition pour vos
+questions, avec des annexes techniques si vous souhaitez entrer dans le
+détail.
+
+\vspace{2em}
+\begin{conseil}
+\textbf{Mots parasites à traquer en répétant} (ceux que j'ai retirés de
+la première version) : « concrètement », « alors », « donc » en début de
+phrase, « et puis », « en fait », « voilà », « regardez », « je vais vous
+montrer », « comme vous pouvez le voir », « le message ici c'est que »,
+« un détail important », « je dois être transparent », « c'est la slide
+la plus importante ». Règle simple : si le mot peut disparaître sans
+changer le sens, il disparaît.
+\end{conseil}
+
+\end{document}

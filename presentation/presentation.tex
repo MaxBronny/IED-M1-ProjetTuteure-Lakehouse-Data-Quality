@@ -1,0 +1,123 @@
+% =====================================================================
+% presentation.tex — Diaporama de soutenance du projet tuteuré
+% Lakehouse Bronze/Silver/Gold + Data Quality « as code »
+% Maxime BRONNY — M1 Informatique Big Data — Université Paris 8
+%
+% Compilation :  pdflatex presentation.tex  (x2)
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% --- Encodage / langue ----------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{tgheros}                 % police sans-serif type Helvetica
+\renewcommand*\familydefault{\sfdefault}
+
+% --- Packages -------------------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc, babel}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{pifont}                  % \ding{51} = coche, \ding{55} = croix
+
+% =====================================================================
+% CHARTE GRAPHIQUE
+% =====================================================================
+% Couleur principale : bleu nuit universitaire
+\definecolor{p8blue}{RGB}{23,51,94}
+% Couleur secondaire : gris ardoise
+\definecolor{p8gray}{RGB}{92,101,112}
+% Couleur d'accent unique : brique (quality gates / blocage)
+\definecolor{accent}{RGB}{176,52,44}
+% Couleurs semantiques (statuts dans les schemas uniquement)
+\definecolor{okgreen}{RGB}{34,120,72}
+\definecolor{warnamber}{RGB}{200,130,30}
+% Teintes des couches du Lakehouse (schemas)
+\definecolor{bronzecol}{RGB}{150,110,63}
+\definecolor{silvercol}{RGB}{116,124,133}
+\definecolor{goldcol}{RGB}{168,134,28}
+% Fond de code
+\definecolor{codebg}{RGB}{246,247,249}
+
+% --- Reglages Beamer ------------------------------------------------
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=6mm, text margin right=6mm}
+\setbeamercolor{structure}{fg=p8blue}
+\setbeamercolor{normal text}{fg=black!85}
+\setbeamercolor{frametitle}{bg=p8blue, fg=white}
+\setbeamerfont{frametitle}{series=\bfseries, size=\large}
+
+% Barre de titre pleine largeur
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth, ht=6.6mm, dp=2.4mm, leftskip=6mm, rightskip=6mm]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+    \hfill{\normalfont\fontsize{6}{6}\selectfont\insertframesubtitle}%
+  \end{beamercolorbox}
+}
+
+% Pied de page sobre
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth, ht=3.4mm, dp=1.8mm, leftskip=6mm, rightskip=6mm]{footlinebox}
+    \fontsize{5.5}{6}\selectfont\color{p8gray}%
+    Lakehouse Bronze/Silver/Gold + Data Quality « as code »%
+    \hfill Soutenance de projet tuteuré — M1 Big Data — Paris 8%
+    \hfill\textbf{\insertframenumber}%
+  \end{beamercolorbox}
+}
+
+% Puces
+\setbeamertemplate{itemize item}{\tikz{\fill[p8blue] (0,0) rectangle (0.16,0.16);}}
+\setbeamertemplate{itemize subitem}{\textcolor{p8gray}{--}}
+\setbeamerfont{itemize/enumerate body}{size=\small}
+\setbeamerfont{itemize/enumerate subbody}{size=\footnotesize}
+
+% --- Boites reutilisables -------------------------------------------
+% Message cle (idee forte de la slide)
+\newtcolorbox{keybox}{colback=accent!6, colframe=accent, boxrule=0.7pt,
+  arc=1.2mm, left=2.5mm, right=2.5mm, top=1.2mm, bottom=1.2mm}
+% Boite d'information neutre
+\newtcolorbox{infobox}{colback=p8blue!5, colframe=p8blue, boxrule=0.6pt,
+  arc=1.2mm, left=2.5mm, right=2.5mm, top=1.2mm, bottom=1.2mm}
+
+% --- Style listings (extraits YAML) ---------------------------------
+\lstdefinestyle{yamlstyle}{
+  basicstyle=\ttfamily\fontsize{7}{8.6}\selectfont,
+  backgroundcolor=\color{codebg},
+  frame=single, framerule=0.3pt, rulecolor=\color{p8gray!60},
+  keepspaces=true, columns=fullflexible, showstringspaces=false,
+  xleftmargin=1.5mm, xrightmargin=1.5mm,
+  commentstyle=\color{p8gray},
+  morecomment=[l]{\#},
+}
+
+% --- Styles TikZ partages -------------------------------------------
+\tikzset{
+  % Taches du DAG Airflow (schemas de blocage)
+  task/.style={draw=okgreen, fill=okgreen!8, rounded corners=0.8pt,
+    minimum width=15.5mm, minimum height=7.5mm, align=center,
+    font=\fontsize{5.2}{5.8}\selectfont\ttfamily, line width=0.7pt},
+  taskfail/.style={task, draw=accent, fill=accent!14, line width=1.3pt},
+  taskskip/.style={task, draw=warnamber, fill=warnamber!12},
+  flow/.style={-{Stealth[length=1.8mm]}, line width=0.8pt, p8gray},
+}
+
+% =====================================================================
+\title{Lakehouse Bronze/Silver/Gold + Data Quality « as code »}
+\author{Maxime BRONNY}
+\institute{Université Paris 8}
+\date{2025--2026}
+
+\begin{document}
+
+\input{sections/introduction}
+\input{sections/architecture}
+\input{sections/implementation}
+\input{sections/results}
+\input{sections/conclusion}
+\input{sections/annexes}
+
+\end{document}
