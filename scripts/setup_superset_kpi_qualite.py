@@ -9,38 +9,23 @@
 #   Pour exécuter : make setup-superset-qa
 # =====================================================================
 
-"""Configure Superset pour le dashboard KPI qualite (S6).
+"""Configure le dashboard Superset "KPI qualite" (idempotent).
 
-Reutilise la connexion DB "Gold (PostgreSQL)" creee par le dashboard
-KPI metier. Ajoute trois datasets branches sur les tables reelles du
-projet :
+Reutilise la connexion "Gold (PostgreSQL)" du dashboard metier et ajoute
+trois datasets : public.audit_runs (fraicheur, volumes), gold.qa_source_volumes
+(completude, duplicats) et gold.qa_checks (echecs de tests). Cinq charts :
+  1. Fraicheur du pipeline          (big number, audit_runs)
+  2. Volume ingere par jour         (barres, audit_runs)
+  3. Taux de completude par source  (barres, qa_source_volumes)
+  4. Taux de duplicats par source   (barres, qa_source_volumes)
+  5. Taux d'echec par couche/source (barres groupees, qa_checks)
 
-* ``public.audit_runs``       -> fraicheur, volumes par jour
-* ``gold.qa_source_volumes``  -> taux de completude et duplicats par source
-* ``gold.qa_checks``          -> taux d'echec des tests par couche et source
+Prerequis : make kpi-metier puis make export-qa deja executes.
+Variables d'environnement : les memes que setup_superset_kpi_metier.py.
 
-Cinq charts sont crees et rassembles dans le dashboard "KPI qualite" :
-
-  1. Fraicheur du pipeline           (big_number_total, audit_runs)
-  2. Volume ingere par jour          (echarts_timeseries_bar, audit_runs)
-  3. Taux de completude par source   (echarts_timeseries_bar, qa_source_volumes)
-  4. Taux de duplicats par source    (echarts_timeseries_bar, qa_source_volumes)
-  5. Taux d'echec par couche/source  (echarts_timeseries_bar groupe par layer, qa_checks)
-
-Pre-requis :
-  - ``make kpi-metier`` a deja ete execute (DB connection "Gold (PostgreSQL)"
-    en place dans Superset).
-  - ``make export-qa`` a materialise gold.qa_source_volumes et
-    gold.qa_checks.
-
-Variables d'environnement : mêmes que setup_superset_kpi_metier.py.
-
-Code retour :
-    0  dashboard operationnel
-    1  erreur
+Code retour : 0 = dashboard operationnel, 1 = erreur.
 """
 
-from __future__ import annotations
 
 import json
 import logging

@@ -9,51 +9,24 @@
 #   Pour exécuter : make kpi-metier-fallback
 # =====================================================================
 
-"""Plan B pour le dashboard KPI metier (S6, point de vigilance).
+"""Plan B du dashboard KPI metier : les 4 KPI en matplotlib, sans Superset.
 
-Genere les quatre KPI metier en matplotlib a partir de la table
-``gold.fact_transactions`` materialisee dans PostgreSQL. Ce script
-sert de **fallback** au cas ou Superset ne serait pas disponible
-(bug, image cassee, indisponibilite de la stack BI), conformement au
-point de vigilance S6 du plan operationnel :
+Lit gold.fact_transactions dans PostgreSQL et produit une image PNG
+(reports/kpi_metier_fallback.png, ou --output) avec les memes quatre
+graphiques que le dashboard Superset : CA total, nombre de transactions,
+CA par categorie (top 10), evolution mensuelle du CA. Les requetes SQL sont
+celles que Superset execute. Seul PostgreSQL est necessaire ; matplotlib
+est installe a la volee s'il manque.
 
-    "Superset peut etre penible a configurer : prevoir une marge et
-    avoir un plan B (graphiques generes en Python si Superset bloque)."
-
-Les quatre KPI metier produits sont strictement identiques a ceux du
-dashboard Superset "KPI metier" :
-
-  * Chiffre d'affaires total        (big number)
-  * Nombre de transactions          (big number)
-  * Repartition du CA par categorie (top 10, bar chart)
-  * Evolution du CA dans le temps   (line chart par mois)
-
-Sortie : une image PNG combinee dans ``reports/kpi_metier_fallback.png``
-(chemin configurable via ``--output``).
-
-Conception deliberement minimaliste :
-  - aucune dependance reseau (pas d'API Superset), seulement PostgreSQL
-  - stack-independant : si Superset est KO, le reste de la stack
-    (Postgres, MinIO, scheduler) suffit pour regenerer ces graphiques
-  - pas de donnees inventees : les requetes SQL sont exactement celles
-    que Superset execute (extraites de /api/v1/chart/<id>/data/)
-
-Lancement typique (depuis le scheduler Airflow qui dispose deja de
-psycopg2, pandas ; installe matplotlib a la volee si absent) :
-
-    docker exec \
-        -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
-        -e POSTGRES_HOST=postgres \
-        lakehouse_airflow_scheduler \
+A lancer depuis le scheduler Airflow :
+    docker exec -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
+        -e POSTGRES_HOST=postgres lakehouse_airflow_scheduler \
         python /opt/scripts/kpi_metier_fallback.py
 
-Code retour :
-    0  fichier PNG produit avec des donnees non vides
-    1  table gold.fact_transactions vide ou inaccessible
-    2  configuration manquante
+Code retour : 0 = PNG produit, 1 = table vide ou inaccessible,
+2 = configuration manquante.
 """
 
-from __future__ import annotations
 
 import argparse
 import logging

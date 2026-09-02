@@ -11,25 +11,16 @@
 # =====================================================================
 
 # =====================================================================
-# init_superset.sh - Initialisation de Superset
+# Initialisation de Superset apres le premier demarrage :
+#   1. superset db upgrade        (tables)
+#   2. superset fab create-admin  (compte admin)
+#   3. superset init              (roles et permissions)
+# Idempotent : migrations deja appliquees ignorees, creation d'admin
+# silencieuse si l'utilisateur existe.
 #
-# Execute les trois etapes obligatoires apres le premier demarrage
-# du conteneur Superset :
-#   1. superset db upgrade        (creation des tables)
-#   2. superset fab create-admin  (creation du user admin)
-#   3. superset init              (chargement des roles et permissions)
-#
-# Le script est idempotent : Superset detecte automatiquement les
-# migrations deja appliquees et la creation d'admin echoue silencieusement
-# si l'utilisateur existe deja.
-#
-# Prerequis :
-#   - Le service `superset` du compose est lance (`make up`)
-#   - Variables AIRFLOW_ADMIN_USER / AIRFLOW_ADMIN_PASSWORD definies
-#     dans .env (reutilisees pour Superset par simplicite)
-#
-# Usage :
-#   ./scripts/init_superset.sh
+# Prerequis : service superset lance (make up), AIRFLOW_ADMIN_USER /
+# AIRFLOW_ADMIN_PASSWORD dans .env (reutilises pour Superset).
+# Usage : ./scripts/init_superset.sh
 # =====================================================================
 
 set -euo pipefail

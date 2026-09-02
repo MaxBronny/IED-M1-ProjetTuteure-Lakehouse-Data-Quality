@@ -9,59 +9,27 @@
 #   Pour exécuter : make setup-superset-kpi
 # =====================================================================
 
-"""Configure Superset pour le dashboard KPI metier de la S6.
+"""Configure le dashboard Superset "KPI metier" via l'API REST (idempotent).
 
-Ce script configure Superset de bout-en-bout via son API REST v1 pour
-que l'utilisateur arrive sur un dashboard "KPI metier" directement
-utilisable apres execution. Il est concu pour etre idempotent :
-chaque appel recree ou met a jour les objets existants sans les
-dupliquer.
+Etapes : installation de psycopg2 dans le conteneur Superset, login (JWT +
+CSRF), connexion "Gold (PostgreSQL)" vers le schema gold, dataset
+gold.fact_transactions, puis 4 charts et le dashboard en grille 2x2 :
+  * CA total                  big_number_total, SUM(revenue)
+  * Nombre de transactions    big_number_total, SUM(nb_orders)
+  * CA par categorie          pie, groupby=category, SUM(revenue)
+  * Evolution du CA           line, x_axis=date, SUM(revenue)
 
-Sequence executee :
+Prerequis : stack Docker demarree et export_gold_to_postgres.py execute.
+Lancement : python3 scripts/setup_superset_kpi_metier.py
+(ou make setup-superset-kpi).
 
-    1. Installation du driver psycopg2-binary dans le conteneur Superset
-       (requis pour que Superset puisse parler au PostgreSQL ou les
-       tables Gold ont ete materialisees).
-    2. Login et recuperation d'un token JWT + CSRF.
-    3. Creation de la connexion "Gold (PostgreSQL)" pointant sur le
-       schema ``gold`` de la base airflow.
-    4. Creation d'un dataset Superset pour ``gold.fact_transactions``
-       (la seule table reellement necessaire pour les 4 KPI metier
-       demandes par S6).
-    5. Creation de 4 charts :
-       * "CA total"                       - big_number_total, SUM(revenue)
-       * "Nombre de transactions"         - big_number_total, SUM(nb_orders)
-       * "CA par categorie"               - pie, groupby=category, SUM(revenue)
-       * "Evolution du CA"                - line, x_axis=date, SUM(revenue)
-    6. Creation du dashboard "KPI metier" qui positionne les 4 charts
-       dans une grille 2x2.
+Variables d'environnement : SUPERSET_URL, SUPERSET_ADMIN_USER,
+SUPERSET_ADMIN_PASSWORD, SUPERSET_CONTAINER (defauts dans le code) ;
+POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (obligatoires).
 
-Prerequis :
-  - Stack Docker up (Superset sur http://localhost:8088)
-  - Script export_gold_to_postgres.py deja execute (schema gold peuple)
-
-Lancement typique :
-
-    python3 scripts/setup_superset_kpi_metier.py
-
-ou, via Makefile :
-
-    make setup-superset-kpi
-
-Variables d'environnement :
-
-    SUPERSET_URL             (defaut : http://localhost:8088)
-    SUPERSET_ADMIN_USER      (defaut : admin)
-    SUPERSET_ADMIN_PASSWORD  (defaut : admin)
-    POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB   (obligatoires)
-    SUPERSET_CONTAINER       (defaut : lakehouse_superset)
-
-Code retour :
-    0  dashboard operationnel et accessible
-    1  erreur au cours du setup (log explicite)
+Code retour : 0 = dashboard operationnel, 1 = erreur (loguee).
 """
 
-from __future__ import annotations
 
 import json
 import logging
@@ -119,11 +87,8 @@ CHART_EVOLUTION = "Evolution du CA"
 # ---------------------------------------------------------------------------
 
 def ensure_psycopg2_in_superset() -> None:
-    """pip install psycopg2-binary dans le venv Superset, si absent.
-
-    Requis parce que l'image apache/superset:latest (Superset 6) n'embarque
-    plus les drivers backend par defaut. Idempotent : pip skip si deja
-    installe.
+    """Installe psycopg2-binary dans le conteneur Superset s'il manque (l'image
+    apache/superset n'embarque plus les drivers). Idempotent.
     """
     check = subprocess.run(
         ["docker", "exec", SUPERSET_CONTAINER,
@@ -266,13 +231,9 @@ class SupersetClient:
 
     def ensure_chart(self, name: str, dataset_id: int, viz_type: str,
                      params: dict, query: dict) -> int:
-        """Cree ou met a jour un chart.
-
-        ``params`` alimente le formulaire d'explore ; ``query`` alimente
-        le ``query_context.queries[0]`` utilise par l'endpoint
-        /api/v1/chart/<id>/data/. Les deux sont obligatoires en
-        Superset 6 pour que le dashboard rende des charts directement
-        (sinon : "Chart has no query context saved").
+        """Cree ou met a jour un chart. params alimente le formulaire explore, query
+        le query_context : les deux sont necessaires en Superset 6 pour que le
+        dashboard rende le chart.
         """
         existing = [c for c in self._list("chart") if c["slice_name"] == name]
         query_context = {

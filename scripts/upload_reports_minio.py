@@ -9,33 +9,18 @@
 #   Pour exécuter : make upload-reports
 # =====================================================================
 
-"""Upload des rapports de qualite vers MinIO (s3a://lakehouse/quality_reports/).
+"""Envoie les rapports des quality gates (JSON + HTML) vers MinIO, sous le
+prefixe quality_reports/ du bucket lakehouse. SDK minio, credentials lus
+dans MINIO_ROOT_USER / MINIO_ROOT_PASSWORD.
 
-Ce script uploade les fichiers de rapports (JSON et HTML) generes par
-``validate_bronze.py`` vers le prefixe ``quality_reports/bronze/`` du
-bucket ``lakehouse`` dans MinIO.
+Usage :
+    python scripts/upload_reports_minio.py --report-dir reports/ \
+        [--endpoint minio:9000] [--bucket lakehouse] [--prefix quality_reports/bronze]
 
-Il utilise le SDK Python ``minio`` pour l'upload S3-compatible. Les
-credentials sont lus depuis les variables d'environnement
-``MINIO_ROOT_USER`` / ``MINIO_ROOT_PASSWORD``.
-
-Usage
------
-::
-
-    python scripts/upload_reports_minio.py \
-        --report-dir reports/ \
-        [--endpoint minio:9000] \
-        [--bucket lakehouse] \
-        [--prefix quality_reports/bronze]
-
-Code retour :
-    0  upload reussi (ou aucun fichier a uploader)
-    1  erreur d'upload
-    2  erreur de configuration (credentials manquants, etc.)
+Code retour : 0 = OK (ou rien a envoyer), 1 = erreur d'upload,
+2 = configuration manquante.
 """
 
-from __future__ import annotations
 
 import argparse
 import logging

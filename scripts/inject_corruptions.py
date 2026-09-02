@@ -9,77 +9,34 @@
 #   Pour exécuter : python3 scripts/inject_corruptions.py --type <type> [...] (ou via run_experiments.py)
 # =====================================================================
 
-"""Injecte des corruptions controlees dans ``data/generated/``.
+"""Injecte des corruptions controlees dans une copie de data/generated/.
 
-Ce script prend en entree le repertoire des donnees propres produites par
-``scripts/generate_data.py`` et ecrit dans un repertoire de sortie
-distinct une copie corrompue des trois sources heterogenes du projet
-(Source A CSV, Source B JSONL, Source C Parquet). Il produit en outre un
-manifest JSONL de verite terrain decrivant exactement chaque corruption
-injectee. Ce manifest sert de reference dans le protocole experimental
-de la semaine S7 pour mesurer les taux de detection des quality gates.
+Les donnees propres ne sont jamais modifiees : tout est ecrit dans
+--output-dir, avec un manifest JSONL de verite terrain (une ligne par
+corruption : source, fichier, ligne, cle, colonne, ancienne et nouvelle
+valeur). C'est ce manifest qui permet ensuite de comparer ce que les
+quality gates detectent a ce qui a reellement ete injecte.
 
-Les donnees d'entree ne sont jamais modifiees : seules des lectures sont
-effectuees sur ``data/generated/`` et toutes les ecritures vont dans le
-repertoire ``--output-dir``.
+Sept types, ceux du cahier des charges :
+  schema_drift      renommage ou ajout de colonne (niveau fichier)
+  null_spike        nulls sur des colonnes declarees non-null
+  duplicate         lignes dupliquees
+  outlier           valeurs numeriques extremes (facteur selon severite)
+  late_data         horodatage hors de la fenetre du fichier
+  impossible_value  hors plage ou hors enum (prix negatif, code etat...)
+  invalid_type      type incompatible (string dans un nombre, int dans
+                    un timestamp ; cast de colonne pour Parquet)
 
-Sept types de corruption sont couverts, conformement au cahier des
-charges du projet :
+Taux par type et severite parametrables ; tous les tirages dependent de
+--seed (reproductible).
 
-1. ``schema_drift``     : renommage ou ajout de colonne au niveau fichier.
-2. ``null_spike``       : valeurs nulles injectees sur des colonnes
-                          declarees non-null.
-3. ``duplicate``        : lignes dupliquees (violation d'unicite pour
-                          Source B, redondance pour A et C).
-4. ``outlier``          : valeurs numeriques extremes (multiplication
-                          par un facteur dependant de la severite).
-5. ``late_data``        : horodatage en dehors de la fenetre temporelle
-                          attendue du fichier (jour pour A/B, mois pour C).
-6. ``impossible_value`` : valeur hors plage (prix negatif, poids negatif,
-                          enum invalide, code etat non conforme au regex).
-7. ``invalid_type``     : valeur d'un type incompatible avec la colonne
-                          (string dans un champ numerique, int dans un
-                          champ timestamp ; pour Parquet : cast d'une
-                          colonne entiere en string au niveau fichier).
+Usage :
+    python scripts/inject_corruptions.py --input-dir data/generated \
+        --output-dir data/corrupted --rate 0.01 --severity medium --seed 42
 
-La CLI permet de parametrer finement les taux par type et la severite.
-Tous les tirages aleatoires sont pilotes par ``--seed`` pour la
-reproductibilite.
-
-Usage
------
-::
-
-    python scripts/inject_corruptions.py \
-        --input-dir data/generated \
-        --output-dir data/corrupted \
-        --rate 0.01 \
-        --severity medium \
-        --seed 42
-
-Format du manifest JSONL (une ligne par corruption injectee) ::
-
-    {
-      "run_id": "20260424T144532Z_8f3a1c",
-      "seed": 42,
-      "severity": "medium",
-      "source": "source_a",
-      "file": "transactions_2023-04-02.csv",
-      "type": "null_spike",
-      "line": 17,               # 1-based, null si non applicable
-      "row_key": "2e7a8482...", # valeur de la cle naturelle, ou null
-      "column": "price",        # null si non applicable
-      "old_value": 39.99,       # null si non applicable
-      "new_value": null,        # null si non applicable
-      "details": {}             # contexte additionnel specifique au type
-    }
-
-Code retour :
-    0  injection reussie (manifest ecrit).
-    2  erreur technique (repertoire manquant, ecriture impossible, etc.).
+Code retour : 0 = manifest ecrit, 2 = erreur technique.
 """
 
-from __future__ import annotations
 
 import argparse
 import json
@@ -126,18 +83,16 @@ CORRUPTION_TYPES: tuple[str, ...] = (
 SEVERITY_LEVELS: tuple[str, ...] = ("low", "medium", "high")
 DEFAULT_SOURCES: tuple[str, ...] = ("source_a", "source_b", "source_c")
 
-# Profils de severite. ``rate_mult`` amplifie les taux, ``outlier_mult``
-# l'amplitude des valeurs aberrantes, ``late_days`` le decalage temporel,
-# ``neg_magnitude`` la taille des valeurs impossibles negatives.
+# Profils de severite : rate_mult amplifie les taux, outlier_mult les valeurs
+# aberrantes, late_days le decalage temporel, neg_magnitude les valeurs negatives.
 SEVERITY_PROFILES: dict[str, dict[str, float]] = {
     "low":    {"rate_mult": 0.5, "outlier_mult": 1.0e2, "late_days": 30.0,  "neg_magnitude": 1.0e2},
     "medium": {"rate_mult": 1.0, "outlier_mult": 1.0e4, "late_days": 180.0, "neg_magnitude": 1.0e3},
     "high":   {"rate_mult": 2.0, "outlier_mult": 1.0e6, "late_days": 365.0, "neg_magnitude": 1.0e5},
 }
 
-# Ordre d'application. ``duplicate`` ajoute des lignes en fin de frame ;
-# ``schema_drift`` modifie le set de colonnes : tous deux se font en
-# dernier pour ne pas perturber les injecteurs cellule-par-cellule.
+# duplicate et schema_drift s'appliquent en dernier : ils modifient les
+# lignes / colonnes du frame, ce qui perturberait les injecteurs par cellule.
 INJECTION_ORDER: tuple[str, ...] = (
     "null_spike",
     "impossible_value",
@@ -155,7 +110,7 @@ INJECTION_ORDER: tuple[str, ...] = (
 
 @dataclass
 class Rates:
-    """Taux de corruption. ``base`` sert de defaut pour les types sans override."""
+    """Taux de corruption. base sert de defaut pour les types sans override."""
 
     base: float = 0.01
     schema_drift: float | None = None
@@ -198,13 +153,9 @@ class Context:
 
 @dataclass(frozen=True)
 class SourceConfig:
-    """Config immuable d'une source.
-
-    Les listes de colonnes decoulent strictement des contrats
-    ``contracts/*.yaml`` et du comportement observe de
-    ``scripts/generate_data.py``. Une corruption cellule-par-cellule ne
-    sera jamais appliquee a une colonne absente du fichier lu (garde-fou
-    ``if col in df.columns``).
+    """Configuration d'une source : colonnes issues des contrats contracts/*.yaml
+    et de generate_data.py. Une corruption cellule n'est jamais appliquee a
+    une colonne absente du fichier lu.
     """
 
     name: str
@@ -309,7 +260,7 @@ class ManifestWriter:
     """Ecrit les entrees manifest au fil de l'eau, une par ligne JSON."""
 
     def __init__(self, path: Path):
-        """Prepare l'ecrivain (fichier ouvert seulement a l'entree du ``with``)."""
+        """Prepare l'ecrivain (fichier ouvert seulement a l'entree du with)."""
         self.path = path
         self._fh = None
         self.count = 0
@@ -323,17 +274,13 @@ class ManifestWriter:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
-        """Ferme le fichier manifest, meme en cas d'exception dans le ``with``."""
+        """Ferme le fichier manifest, meme en cas d'exception dans le with."""
         if self._fh is not None:
             self._fh.close()
             self._fh = None
 
     def write(self, entry: dict) -> None:
-        """Ecrit une entree (une ligne JSON) et met a jour les compteurs.
-
-        Les compteurs par type et par source servent au recapitulatif de
-        fin de run et au controle de coherence avec ``collect_results.py``.
-        """
+        """Ecrit une entree JSON et met a jour les compteurs par type et par source."""
         if self._fh is None:
             raise RuntimeError("ManifestWriter is not opened")
         line = json.dumps(entry, ensure_ascii=False, default=_json_default)
@@ -398,12 +345,8 @@ def make_entry(
     new_value: Any = None,
     details: dict | None = None,
 ) -> dict:
-    """Construit une entree de manifest (verite terrain d'UNE corruption).
-
-    Chaque entree localise precisement la corruption (source, fichier,
-    ligne, cle metier, colonne) et conserve l'ancienne et la nouvelle
-    valeur. C'est cette granularite qui permet ensuite de comparer ce que
-    les quality gates detectent a ce qui a reellement ete injecte.
+    """Une entree de manifest = une corruption localisee (source, fichier, ligne,
+    cle metier, colonne, ancienne et nouvelle valeur).
     """
     return {
         "run_id": ctx.run_id,
@@ -439,11 +382,7 @@ def reset_output_dir(output_dir: Path) -> None:
 
 
 def _row_key(df: pd.DataFrame, idx: int, key_col: str) -> str | None:
-    """Cle metier de la ligne ``idx`` (ex. order_id), ou None si absente/NaN.
-
-    Best-effort volontaire : le manifest reste exploitable meme quand la
-    colonne cle a elle-meme ete corrompue ou supprimee.
-    """
+    """Cle metier de la ligne (ex. order_id), None si absente ou NaN."""
     if key_col not in df.columns:
         return None
     try:
@@ -461,11 +400,8 @@ def _row_key(df: pd.DataFrame, idx: int, key_col: str) -> str | None:
 
 
 def _pick_row_indices(ctx: Context, n: int, rate: float) -> list[int]:
-    """Tire les lignes a corrompre : Bernoulli(rate) par ligne, RNG seedee.
-
-    Le tirage par ligne (plutot qu'un quota fixe) reproduit des corruptions
-    reparties naturellement dans le fichier ; la graine du Context rend la
-    selection rejouable a l'identique (reproductibilite du protocole).
+    """Lignes a corrompre : tirage Bernoulli(rate) par ligne avec le RNG seede du
+    contexte, donc rejouable.
     """
     if n == 0 or rate <= 0:
         return []
@@ -498,10 +434,8 @@ def expected_window(cfg: SourceConfig, filename: str) -> tuple[pd.Timestamp, pd.
 # ---------------------------------------------------------------------------
 
 def load_file(cfg: SourceConfig, path: Path) -> pd.DataFrame:
-    """Charge un fichier source en DataFrame selon le format declare (csv/jsonl/parquet).
-
-    Le JSONL est lu ligne a ligne (json.loads) plutot que via pandas pour
-    preserver fidelement les objets imbriques (champ ``metadata`` de source_b).
+    """Charge un fichier selon son format. Le JSONL est lu ligne a ligne pour
+    garder les objets imbriques (metadata de source_b).
     """
     if cfg.file_format == "csv":
         return pd.read_csv(path)
@@ -519,11 +453,8 @@ def load_file(cfg: SourceConfig, path: Path) -> pd.DataFrame:
 
 
 def write_file(cfg: SourceConfig, df: pd.DataFrame, path: Path) -> None:
-    """Ecrit le DataFrame corrompu dans le format d'origine de la source.
-
-    En JSONL, les NaN pandas sont reconvertis en ``null`` JSON : un NaN
-    serialise tel quel produirait un JSON invalide et fausserait le test
-    (echec de parsing au lieu de la corruption voulue).
+    """Ecrit le DataFrame corrompu dans le format d'origine ; en JSONL les NaN
+    redeviennent null pour rester du JSON valide.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     if cfg.file_format == "csv":
@@ -751,15 +682,10 @@ def inject_invalid_type(
     filename: str,
     taken: set[tuple[int, str]],
 ) -> list[dict]:
-    """Injecte des valeurs de type incompatible.
-
-    * Pour CSV et JSONL : on remplace des cellules individuelles par une
-      valeur d'un type different (string dans un champ numerique, int
-      dans un timestamp string, string dans un sous-objet metadata).
-    * Pour Parquet : on cast une colonne entiere en string au niveau
-      fichier (approche file-level, necessaire car Parquet est
-      fortement type). Une entree manifest resume alors la corruption
-      au niveau fichier (``line`` et ``row_key`` a null).
+    """Valeurs de type incompatible : cellule par cellule en CSV/JSONL (string
+    dans un nombre, int dans un timestamp) ; pour Parquet, fortement type,
+    cast d'une colonne entiere en string avec une entree manifest au niveau
+    fichier.
     """
     rate = ctx.effective_rate("invalid_type")
     if rate == 0 or df.empty:
@@ -817,11 +743,8 @@ def inject_duplicate(
     ctx: Context,
     filename: str,
 ) -> tuple[pd.DataFrame, list[dict]]:
-    """Duplique des lignes existantes.
-
-    Les lignes sont clonees telles quelles (y compris la PK lorsqu'elle
-    existe), ce qui viole l'unicite sur Source B (``event_id``) et
-    cree de la redondance sur Source A / Source C.
+    """Clone des lignes telles quelles (PK comprise) : viole l'unicite de
+    event_id en source B, cree de la redondance en A et C.
     """
     rate = ctx.effective_rate("duplicate")
     if rate == 0 or df.empty:
@@ -851,16 +774,8 @@ def inject_schema_drift(
     ctx: Context,
     filename: str,
 ) -> tuple[pd.DataFrame, list[dict]]:
-    """Applique une deviation de schema au niveau fichier.
-
-    Deux strategies possibles (tirees chacune a probabilite ``rate``) :
-
-    * Renommer une des colonnes declarees (ex: ``customer_state`` ->
-      ``state``). Casse ``expect_table_columns_to_match_set`` et
-      ``expect_column_to_exist``.
-    * Ajouter une colonne supplementaire (ex: ``injected_flag``). Plus
-      benin, mais detectable par ``expect_table_columns_to_match_set``
-      en mode strict.
+    """Deviation de schema au niveau fichier : renommage d'une colonne declaree
+    (ex. customer_state -> state) ou ajout d'une colonne (ex. injected_flag).
     """
     rate = ctx.effective_rate("schema_drift")
     if rate == 0:
@@ -1040,13 +955,10 @@ def run(args: argparse.Namespace) -> int:
                 max_files=args.max_files_per_source or None,
             )
 
-        # Sources non ciblees : hardlink vers data/generated/<source>/ pour
-        # que le dataset soit auto-suffisant. Sans cela, si un run experimental
-        # ne ciblait par ex. que source_a, ingest_bronze ne reecrirait pas
-        # les couches Bronze source_b/source_c sur MinIO et les donnees
-        # corrompues d'un run anterieur pollueraient le pipeline suivant.
-        # Les hardlinks n'occupent pas d'espace disque supplementaire et
-        # preservent la conservation strictement en lecture de data/generated.
+        # Sources non ciblees : hardlink vers data/generated/<source>/ pour que le
+        # dataset reste complet (sinon ingest_bronze ne reecrirait pas ces couches
+        # et garderait les donnees corrompues du run precedent). Un hardlink ne
+        # prend pas de place et ne modifie pas data/generated.
         for source_name in DEFAULT_SOURCES:
             if source_name in sources_requested:
                 continue

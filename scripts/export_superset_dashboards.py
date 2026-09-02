@@ -9,30 +9,16 @@
 #   Pour exécuter : make export-dashboards
 # =====================================================================
 
-"""Exporte les dashboards Superset versionnables dans superset/dashboards/.
+"""Exporte les dashboards Superset en ZIP versionnables dans superset/dashboards/.
 
-Utilise l'endpoint ``GET /api/v1/dashboard/export/?q=!(<id1>,<id2>,...)``
-de Superset 6, qui produit un ZIP auto-suffisant (metadata.yaml +
-databases/ + datasets/ + charts/ + dashboards/). Ce format est celui
-attendu par la commande de reimport
-``superset import-dashboards <zip>`` et par l'endpoint POST
-/api/v1/assets/import/.
+Pour chaque dashboard ("KPI metier" et "KPI qualite" par defaut), le script
+retrouve son id par l'API REST puis appelle GET /api/v1/dashboard/export/.
+Le ZIP obtenu (metadata, databases, datasets, charts, dashboards) se
+reimporte apres un make clean avec superset import-dashboards <zip>.
 
-Pour chaque dashboard liste (par defaut : "KPI metier" et "KPI qualite"),
-le script resout son id depuis la Superset REST API puis telecharge le
-ZIP et l'ecrit dans ``superset/dashboards/<slug>.zip``.
-
-Une fois exporte :
-  - les fichiers ZIP sont versionnables
-  - ils peuvent etre reimportes apres un ``make clean`` via :
-      make import-dashboards    (voir Makefile)
-
-Code retour :
-    0  tous les dashboards cibles ont ete exportes
-    1  au moins un export a echoue
+Code retour : 0 = tous exportes, 1 = au moins un echec.
 """
 
-from __future__ import annotations
 
 import logging
 import os

@@ -10,32 +10,21 @@
 #   Pour exécuter : make clean-experiments (réel : make clean-experiments ARGS="--yes")
 # =====================================================================
 
-# Nettoie l'etat experimental avant une nouvelle campagne S7/S8.
+# Nettoie l'etat experimental avant une nouvelle campagne.
 #
-# Cible :
-# - couches MinIO bronze/silver/gold (residus de campagnes anterieures)
-# - rapports locaux exp__* (les rapports e2e_* sont preserves)
-# - logs de campagne dans experiments/logs/
-#
-# Preserve :
-# - s3a://lakehouse/quality_reports/  (rapports historiques utiles)
-# - data/initial/, data/generated/, data/corrupted_exp/
-# - experiments/results.csv, experiments/runs.csv, experiments/analysis/*
-# - reports/*e2e_*  (rapports du run de reference + tests e2e)
-# - manifests JSONL dans data/corrupted_exp/<type>/_manifest.jsonl
+# Supprime : les couches MinIO bronze/silver/gold, les logs de campagne
+# (experiments/logs/) et, avec --reports, les rapports locaux exp__*.
+# Preserve : quality_reports/ dans MinIO, data/*, experiments/results.csv,
+# runs.csv et analysis/, les rapports e2e_* et les manifests JSONL.
 #
 # Usage :
-#   scripts/clean_experiments.sh           # mode dry-run, montre ce qui serait supprime
-#   scripts/clean_experiments.sh --yes     # mode reel
-#   scripts/clean_experiments.sh --reports # nettoie aussi les rapports exp__* locaux
+#   scripts/clean_experiments.sh           # dry-run : montre ce qui serait supprime
+#   scripts/clean_experiments.sh --yes     # execution reelle
+#   scripts/clean_experiments.sh --reports # rapports exp__* aussi
+# (make clean-experiments est un wrapper dry-run ; passer ARGS="--yes").
 #
-# La cible Makefile `clean-experiments` est un wrapper : elle execute ce
-# script en mode dry-run par defaut. Pour declencher reellement, passer
-# `ARGS="--yes"` (et eventuellement `--reports`).
-#
-# Pre-requis : MinIO doit tourner (la commande mc passe par
-# `docker exec lakehouse_minio`). Si le conteneur est arrete, le nettoyage
-# MinIO est saute avec un avertissement, sans echec global.
+# MinIO doit tourner (mc via docker exec lakehouse_minio) ; sinon cette
+# partie est sautee avec un avertissement.
 
 set -euo pipefail
 

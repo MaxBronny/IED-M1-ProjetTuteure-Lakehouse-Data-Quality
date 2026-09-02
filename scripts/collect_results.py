@@ -9,65 +9,33 @@
 #   Pour exécuter : python3 scripts/collect_results.py
 # =====================================================================
 
-"""Collecte post-hoc des metriques d'experimentation S7.
+"""Collecte des resultats de la campagne dans experiments/results.csv.
 
-Ce script agrege, pour chaque run experimental ``exp__*`` (declenche par
-``scripts/run_experiments.py``), les donnees deja produites par le
-pipeline et les normalise dans un unique CSV tabulaire
-``experiments/results.csv``, exploitable tel quel pour la suite de
-l'analyse du memoire.
+Pour chaque run exp__* (lance par run_experiments.py), le script relit ce
+que le pipeline a deja produit et en fait une ligne de CSV :
 
-Le script est **strictement post-hoc** : il ne relance rien, ne
-modifie pas les contrats, ne touche pas au pipeline. Il se contente de
-lire :
+* audit_runs et les tables Airflow (statuts, volumes, horodatages des
+  taches, pour le temps de detection) ;
+* les rapports JSON des quality gates (reports/bronze_report_* et
+  silver_report_*) ;
+* les comptes silver_counts_* / gold_counts_* (volumes par source et par
+  table Gold) ;
+* les manifests data/corrupted_exp/<type>/_manifest.jsonl (corruptions
+  injectees) et le journal experiments/runs.csv (parametres du trigger).
 
-* la table PostgreSQL ``audit_runs`` (statuts, volumes, dag_run.conf) ;
-* la table PostgreSQL ``task_instance`` / ``dag_run`` d'Airflow
-  (horodatages precis des taches critiques, pour calculer le temps de
-  detection) ;
-* les rapports JSON ``reports/bronze_report_<run_id>.json`` /
-  ``reports/silver_report_<run_id>.json`` (taux de detection, severite
-  des expectations echouees) ;
-* les comptes ``reports/silver_counts_<run_id>.json`` /
-  ``reports/gold_counts_<run_id>.json`` (volumes par source / par table
-  Gold) ;
-* les manifests de verite terrain ``data/corrupted_exp/<type>/_manifest.jsonl``
-  (nombre de corruptions injectees par type) ;
-* le journal des triggers ``experiments/runs.csv`` (severite et taux
-  utilises lors du declenchement, horodatage de trigger).
+Il ne relance rien et ne modifie rien. Deux metriques ne sont pas
+collectees, faute d'instrumentation : le CPU/RAM par run, et les KPI
+metier exacts par run (la couche Gold est ecrasee a chaque run ; on
+garde les volumes par table, archives par run_id).
 
-Metriques NON collectees (documentation honnete) :
-
-* **CPU / RAM par run** : pas d'instrumentation time-series dans le
-  stack (ni Prometheus, ni cAdvisor, ni docker stats historise). La
-  collecte ad hoc via ``docker stats`` ne permet pas de rattacher une
-  mesure a un run_id precis sans rework d'infra. Non retenu.
-* **KPI metier fins (CA, nb_transactions exacts) par run** : la couche
-  Gold (``s3a://lakehouse/gold/``) est ecrasee par chaque run, sans
-  partitionnement par ``run_id``. Lorsque plusieurs runs s'executent
-  en concurrence, les parquets Gold finaux reflètent le dernier run
-  ecrit, pas chaque run individuellement. Calcul fiable impossible
-  sans reexecution sequentielle dediee (hors scope de cette collecte).
-  On se rabat sur les **volumes** (nombre de lignes) par table Gold,
-  qui sont, eux, archives par run_id dans
-  ``reports/gold_counts_<run_id>.json``.
-
-Usage
------
-::
-
-    python scripts/collect_results.py \
-        --reports-dir reports \
-        --corrupted-dir data/corrupted_exp \
-        --runs-csv experiments/runs.csv \
+Usage :
+    python scripts/collect_results.py --reports-dir reports \
+        --corrupted-dir data/corrupted_exp --runs-csv experiments/runs.csv \
         --output experiments/results.csv
 
-Code retour :
-    0  CSV ecrit avec succes.
-    2  erreur technique (DB inaccessible, CSV illisible, etc.).
+Code retour : 0 si le CSV est ecrit, 2 en cas d'erreur technique.
 """
 
-from __future__ import annotations
 
 import argparse
 import csv
@@ -99,13 +67,13 @@ log = logging.getLogger("collect_results")
 # Constantes
 # ---------------------------------------------------------------------------
 
-#: Pattern des run_id experimentaux, declare par scripts/run_experiments.py.
+# Pattern des run_id experimentaux, declare par scripts/run_experiments.py.
 RUN_ID_RE = re.compile(
     r"^exp__(?P<ctype>[a-z_]+)__(?P<config>baseline|governed)__(?P<ts>[A-Z0-9]+)$"
 )
 
-#: Tables Gold suivies. Les noms correspondent aux cles de
-#: ``reports/gold_counts_<run_id>.json`` produites par ``aggregate_gold``.
+# Tables Gold suivies. Les noms correspondent aux cles de
+# reports/gold_counts_<run_id>.json produites par aggregate_gold.
 GOLD_TABLES: tuple[str, ...] = (
     "dim_produit",
     "dim_client",
@@ -113,8 +81,8 @@ GOLD_TABLES: tuple[str, ...] = (
     "fact_evenements",
 )
 
-#: Execution des requetes PostgreSQL depuis le conteneur lakehouse_postgres.
-#: Permet de ne pas dependre d'un driver psycopg2 local cote developpeur.
+# Execution des requetes PostgreSQL depuis le conteneur lakehouse_postgres.
+# Permet de ne pas dependre d'un driver psycopg2 local cote developpeur.
 PG_CONTAINER = "lakehouse_postgres"
 PG_DB = os.environ.get("POSTGRES_DB", "airflow")
 PG_USER = os.environ.get("POSTGRES_USER", "airflow")
@@ -175,12 +143,8 @@ CSV_FIELDS = tuple(ResultRow.__dataclass_fields__.keys())
 # ---------------------------------------------------------------------------
 
 def _psql_query_json(sql: str) -> list[dict]:
-    """Execute une requete SQL dans lakehouse_postgres et retourne list[dict].
-
-    Utilise ``psql -A -t`` avec une agregation JSON cote serveur pour
-    renvoyer directement un document JSON lisible. Cela evite de se
-    battre avec le CSV de psql (separateurs, guillemets, types).
-    """
+    """Requete SQL via psql, resultat agrege en JSON cote serveur (plus simple
+    a parser que le CSV de psql)."""
     wrapped = f"SELECT COALESCE(json_agg(t), '[]'::json) FROM ({sql}) t;"
     cmd = [
         "docker", "exec", PG_CONTAINER,
@@ -199,7 +163,7 @@ def _psql_query_json(sql: str) -> list[dict]:
 
 
 def read_audit_runs() -> list[dict]:
-    """Lit ``audit_runs`` (tous les runs, pour trouver une reference propre)."""
+    """Lit audit_runs (tous les runs, pour trouver une reference propre)."""
     return _psql_query_json(
         """
         SELECT run_id,
@@ -217,12 +181,8 @@ def read_audit_runs() -> list[dict]:
 
 
 def read_task_timings(run_ids: list[str]) -> dict[tuple[str, str], dict[str, Any]]:
-    """Pour chaque (run_id, task_id) : {state, start_date, end_date}.
-
-    Lit la metadata Airflow (tables ``dag_run`` et ``task_instance``)
-    afin de calculer le temps de detection a la seconde pres. La DB
-    est partagee avec ``audit_runs`` (memes conteneur et meme base).
-    """
+    """Etat et horodatages de chaque tache Airflow, par (run_id, task_id),
+    pour calculer le temps de detection."""
     if not run_ids:
         return {}
     # Sous-selection : on ne s'interesse qu'aux taches critiques pour le
@@ -278,7 +238,7 @@ def _count_jsonl(path: Path) -> int | None:
 
 
 def load_runs_csv(path: Path) -> dict[str, dict]:
-    """Indexe ``experiments/runs.csv`` par ``run_id``."""
+    """Indexe experiments/runs.csv par run_id."""
     if not path.is_file():
         log.warning("journal %s introuvable : severity / rate seront NULL", path)
         return {}
@@ -294,19 +254,15 @@ def load_runs_csv(path: Path) -> dict[str, dict]:
 # ---------------------------------------------------------------------------
 
 def _extract_qg_metrics(report: dict | None) -> dict:
-    """Resume un rapport Bronze/Silver JSON en quatre champs.
-
-    Retourne ``{overall_success: int|None, critical: int|None, warning: int|None}``
-    ou None si le rapport n'est pas exploitable.
-    """
+    """Resume un rapport QG en {overall_success, critical, warning}."""
     if not report:
         return {"overall_success": None, "critical": None, "warning": None}
     overall = 1 if report.get("overall_success") else 0
     critical = 0
     warning = 0
     for source in (report.get("sources") or {}).values():
-        # Champs adaptes aux rapports Bronze (``failed``) comme Silver
-        # (``critical_failed`` / ``warning_failed``).
+        # Champs adaptes aux rapports Bronze (failed) comme Silver
+        # (critical_failed / warning_failed).
         if "critical_failed" in source or "warning_failed" in source:
             critical += int(source.get("critical_failed") or 0)
             warning += int(source.get("warning_failed") or 0)
@@ -323,9 +279,8 @@ def _parse_iso(ts: str | None) -> datetime | None:
     if not ts:
         return None
     try:
-        # PostgreSQL renvoie ``YYYY-MM-DD HH:MM:SS.ffffff+00`` ; `fromisoformat`
-        # gere ce format depuis Python 3.11 mais l'absence de ``T`` requiert
-        # un ajustement. On espace tolere bien ici.
+        # format PostgreSQL "YYYY-MM-DD HH:MM:SS.ffffff+00", accepte par
+        # fromisoformat depuis Python 3.11
         return datetime.fromisoformat(ts.replace(" ", "T"))
     except ValueError:
         return None
@@ -335,9 +290,8 @@ def find_reference_run(
     audit_runs: list[dict],
     reports_dir: Path,
 ) -> tuple[str | None, dict[str, int]]:
-    """Cherche un run propre (non-exp__), succes, avec gold_counts disponible.
-
-    Retourne (run_id, {table: rows}). Si aucun candidat, ({}, {}).
+    """Run de reference : un run propre (non exp__) en succes avec un
+    gold_counts disponible. Retourne (run_id, {table: rows}).
     """
     candidates: list[tuple[datetime, str, Path]] = []
     for r in audit_runs:
@@ -465,11 +419,8 @@ def build_row(
     for t in GOLD_TABLES:
         deltas[t] = _delta_pct(gold_table_rows[t], ref_counts.get(t) if ref_run_id else None)
 
-    # --- severity / rate / triggered_at ---
-    # Source prioritaire : journal ``experiments/runs.csv`` (inclus les
-    # parametres CLI du trigger depuis que run_experiments.py ecrit
-    # severity/rate/seed). Fallback : premiere entree du manifest (severity
-    # seulement, car le rate n'y est pas enregistre).
+    # severity / rate / triggered_at : d'abord runs.csv, sinon le manifest
+    # (qui ne connait que la severite)
     severity: str | None = None
     rate_used: float | None = None
     triggered_at: str | None = None
@@ -568,12 +519,8 @@ def collect(
             "gold_counts_*.json present) ; les deltas seront NULL",
         )
 
-    # Construction des lignes.
-    # Pour chaque couple (type, config), on conserve le run le plus recent
-    # afin qu'une nouvelle campagne (par exemple en mode --sequential) masque
-    # les anciens runs obsoletes issus d'une campagne parallele bruitee. Les
-    # runs anciens restent dans audit_runs pour l'historique, mais
-    # results.csv reflete l'etat de la derniere campagne.
+    # Une ligne par (type, config) : on garde le run le plus recent, pour que
+    # results.csv reflete la derniere campagne (l'historique reste dans audit_runs).
     exp_runs = [r for r in audit if r["run_id"].startswith("exp__")]
     latest_by_couple: dict[tuple[str, str], dict] = {}
     for r in exp_runs:
@@ -693,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
     except subprocess.CalledProcessError as exc:
         log.error("requete PostgreSQL echouee : %s", exc.stderr or exc)
         return 2
-    except Exception as exc:  # pragma: no cover - garde-fou
+    except Exception as exc:
         log.exception("echec collecte : %s", exc)
         return 2
 

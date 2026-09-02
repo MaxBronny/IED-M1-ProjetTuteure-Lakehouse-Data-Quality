@@ -9,38 +9,23 @@
 #   Pour exécuter : make validate-bronze
 # =====================================================================
 
-"""Validation Bronze — execute les expectations sur les donnees generees.
+"""Quality gate Bronze : execute les suites d'expectations sur les donnees
+generees.
 
-Ce script charge les trois suites d'expectations Bronze definies dans
-``great_expectations/expectations/`` et les applique aux donnees locales
-de ``data/generated/``. Il ne depend pas du runtime Great Expectations
-complet : il lit directement les fichiers JSON des suites et utilise
-pandas pour evaluer chaque expectation.
+Le script lit directement les suites JSON de great_expectations/expectations/
+et evalue chaque expectation avec pandas : pas besoin du package
+great_expectations dans les conteneurs, tout en restant fidele aux suites
+du projet. Avec --report-dir, il ecrit un rapport JSON et un rapport HTML
+horodates.
 
-Cela permet d'executer le quality gate Bronze sans installer le package
-``great_expectations`` dans le conteneur Airflow ou Spark, tout en
-restant fidele aux suites declarees dans le projet.
+Usage :
+    python scripts/validate_bronze.py [--data-dir data/generated]
+        [--ge-dir great_expectations] [--report-dir reports/]
 
-Si ``--report-dir`` est fourni, le script genere un rapport JSON
-(structure) et un rapport HTML (lisible) dans ce repertoire. Les noms
-de fichiers incluent un horodatage pour eviter les collisions entre
-executions successives.
-
-Usage
------
-::
-
-    python scripts/validate_bronze.py [--data-dir data/generated] \
-                                      [--ge-dir great_expectations] \
-                                      [--report-dir reports/]
-
-Code retour :
-    0  toutes les expectations passent
-    1  au moins une expectation echoue
-    2  erreur technique (fichier manquant, etc.)
+Code retour : 0 = tout passe, 1 = au moins une expectation echoue,
+2 = erreur technique (fichier manquant, etc.).
 """
 
-from __future__ import annotations
 
 import argparse
 import json
@@ -80,20 +65,10 @@ def load_source_a(data_dir: Path) -> pd.DataFrame:
 
 
 def load_source_b(data_dir: Path) -> pd.DataFrame:
-    """Charge tous les JSONL de source_b en un seul DataFrame.
-
-    Strategie memoire : on utilise ``pyarrow.json.read_json`` fichier
-    par fichier plutot que ``pd.read_json``. Le parser natif C++
-    d'Arrow et la representation colonnaire reduisent d'un ordre de
-    grandeur la memoire consommee face a une liste Python de dicts
-    (la version originelle explosait la RAM au-dela de 10 Go sur
-    l'integralite du dataset). On concatene ensuite les tables Arrow
-    et on ne convertit en pandas qu'a la toute fin, juste pour
-    l'evaluation des expectations.
-
-    Le contrat Bronze exige que la colonne ``metadata`` reste
-    presente (cf. suite ``bronze_source_b.json``), on ne l'aplatit
-    donc pas ici : c'est la responsabilite du job Silver.
+    """Charge tous les JSONL de source_b avec pyarrow.json, fichier par fichier,
+    conversion pandas a la fin (bien moins gourmand en RAM que pd.read_json).
+    La colonne metadata reste imbriquee : le contrat Bronze l'exige,
+    l'aplatissement se fait en Silver.
     """
     src = data_dir / "source_b"
     files = sorted(src.glob("events_*.jsonl"))
@@ -108,10 +83,8 @@ def load_source_b(data_dir: Path) -> pd.DataFrame:
     for f in files:
         tables.append(pa_json.read_json(f))
     table = pa.concat_tables(tables, promote_options="default")
-    # On laisse to_pandas choisir les dtypes par defaut : les
-    # expectations ulterieures utilisent des operations pandas
-    # classiques (regex, isin) qui restent les plus sures sur des
-    # types numpy/object standard.
+    # dtypes par defaut de to_pandas : les expectations n'utilisent que des
+    # operations pandas classiques (regex, isin)
     return table.to_pandas()
 
 
@@ -130,10 +103,7 @@ def load_source_c(data_dir: Path) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
-    """Evalue une expectation sur un DataFrame pandas.
-
-    Retourne (success, message).
-    """
+    """Evalue une expectation sur un DataFrame ; retourne (success, message)."""
     etype = exp["expectation_type"]
     kwargs = exp.get("kwargs", {})
 
@@ -194,9 +164,8 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
         min_val = kwargs.get("min_value")
         max_val = kwargs.get("max_value")
 
-        # Detection du type de comparaison : datetime si la colonne est
-        # deja typee datetime ou si l'une des bornes est une chaine
-        # parsable en date (cas typique : "2023-04-01"). Sinon numerique.
+        # comparaison datetime si la colonne est deja datetime ou si une borne
+        # ressemble a une date ("2023-04-01"), numerique sinon
         def _is_date_str(v):
             if not isinstance(v, str):
                 return False
@@ -210,10 +179,8 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
                 or _is_date_str(min_val) or _is_date_str(max_val):
             cmp_series = pd.to_datetime(series, errors="coerce")
             n_invalid = int(cmp_series.isna().sum())
-            # On separe la verification de parseabilite de la verification
-            # de fenetre : une fraction de timestamps non parsables ne doit
-            # pas masquer une violation de bornes sur les timestamps
-            # parsables (cas late_data, fix S8).
+            # parseabilite et fenetre verifiees separement : des timestamps non
+            # parsables ne doivent pas masquer des valeurs hors fenetre
             parseable = cmp_series.dropna()
             min_ts = pd.Timestamp(min_val) if min_val is not None else None
             max_ts = pd.Timestamp(max_val) if max_val is not None else None
@@ -232,14 +199,9 @@ def evaluate_expectation(df: pd.DataFrame, exp: dict) -> tuple[bool, str]:
                 return False, f"'{col}' " + " ; ".join(issues_dt)
             return True, f"'{col}' dans la fenetre temporelle"
 
-        # Cas numerique. La coercion explicite signale les valeurs non
-        # numeriques comme violation : un type incompatible viole de
-        # facto la contrainte de plage qui presuppose une grandeur
-        # numerique (capture la corruption invalid_type).
-        # Symetrie avec le branchement datetime : on accumule les
-        # findings pour exposer la cardinalite des violations
-        # (fix S8 outlier : permet d'extraire un compte exploitable
-        # depuis les messages des QG).
+        # cas numerique : une valeur non numerique viole la contrainte de plage
+        # (corruption invalid_type) ; on accumule les findings pour donner une
+        # cardinalite dans le message
         coerced = pd.to_numeric(series, errors="coerce")
         n_invalid = int(coerced.isna().sum())
         valid = coerced.dropna()
@@ -295,9 +257,8 @@ def _severity(exp: dict) -> str:
 
 
 def run_suite(df: pd.DataFrame, suite_path: Path) -> tuple[int, int, int, list[dict]]:
-    """Execute une suite d'expectations.
-
-    Retourne (passed, critical_failed, warning_failed, details).
+    """Execute une suite ; retourne (passed, critical_failed, warning_failed,
+    details).
     """
     with suite_path.open() as f:
         suite = json.load(f)
@@ -537,12 +498,9 @@ def main() -> int:
             }
             continue
         except Exception as exc:
-            # Une erreur de parsing au niveau loader (ex. pyarrow ArrowInvalid
-            # sur un JSONL ou la colonne timestamp passe de string a number)
-            # signifie qu'un contrat de type/schema Bronze est viole avant
-            # meme l'evaluation des expectations. On la traite comme une
-            # violation critique structuree (au lieu de laisser l'exception
-            # tuer le script et faire perdre le rapport JSON).
+            # une erreur du loader (ex. ArrowInvalid sur un JSONL dont une colonne
+            # change de type) est un contrat de schema viole : on la remonte comme
+            # violation critique plutot que de perdre le rapport sur une exception
             log.error("  Erreur de chargement %s : %s", name, exc)
             total_critical_failed += 1
             all_results[name] = {

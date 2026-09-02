@@ -9,45 +9,26 @@
 #   Pour exécuter : make export-gold
 # =====================================================================
 
-"""Materialise les 4 tables Gold (Parquet, MinIO) dans PostgreSQL.
+"""Copie les 4 tables Gold (Parquet dans MinIO) vers PostgreSQL, schema gold.
 
-Motif S6 : Superset n'a pas de connecteur natif vers Parquet sur S3. Pour
-alimenter des dashboards BI, le chemin le plus simple et maintenable
-consiste a copier la sortie de ``aggregate_gold.py`` dans la base
-PostgreSQL deja en place (celle utilisee par Airflow et par audit_runs),
-dans un schema dedie ``gold``. Volumes petits (~2,3 M lignes au total
-sur un dataset full scale), donc la materialisation est triviale.
+Superset ne lit pas le Parquet sur S3 : on materialise donc la sortie de
+aggregate_gold.py dans la base PostgreSQL deja en place. Volumes modestes
+(~2,3 M lignes), donc chaque table est simplement droppee, recreee et
+remplie par COPY (psycopg2). Pas de mise a jour incrementale.
 
-Idempotent : chaque table est droppee puis recreee et remplie par bulk
-insert via ``COPY`` (psycopg2). Aucune mise a jour incrementale ; pour
-un projet MVP un remplacement complet est clair, rapide et sans bug.
-
-Lancement typique (depuis le scheduler Airflow, qui dispose de
-``psycopg2``, ``pyarrow``, ``pandas``, ``sqlalchemy``) :
-
-    docker exec \
-        -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+A lancer depuis le scheduler Airflow (psycopg2, pyarrow, pandas disponibles) :
+    docker exec -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
         -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
-        lakehouse_airflow_scheduler \
-        python /opt/scripts/export_gold_to_postgres.py
+        lakehouse_airflow_scheduler python /opt/scripts/export_gold_to_postgres.py
 
-Variables d'environnement reconnues :
+Variables d'environnement : MINIO_ROOT_USER / MINIO_ROOT_PASSWORD et
+POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (obligatoires) ; S3_ENDPOINT,
+POSTGRES_HOST, POSTGRES_PORT, GOLD_BASE, GOLD_SCHEMA (optionnelles).
 
-* ``MINIO_ROOT_USER`` / ``MINIO_ROOT_PASSWORD`` (obligatoires)
-* ``S3_ENDPOINT``        (defaut : ``http://minio:9000``)
-* ``POSTGRES_USER`` / ``POSTGRES_PASSWORD`` / ``POSTGRES_DB`` (obligatoires)
-* ``POSTGRES_HOST``      (defaut : ``postgres``)
-* ``POSTGRES_PORT``      (defaut : ``5432``)
-* ``GOLD_BASE``          (defaut : ``lakehouse/gold``)
-* ``GOLD_SCHEMA``        (defaut : ``gold``)
-
-Code retour :
-    0  les 4 tables ont ete materialisees avec au moins 1 ligne chacune
-    1  une table n'a pas pu etre lue ou ecrite
-    2  configuration manquante (credentials, endpoints)
+Code retour : 0 = 4 tables ecrites, 1 = lecture ou ecriture en echec,
+2 = configuration manquante.
 """
 
-from __future__ import annotations
 
 import csv
 import io
@@ -139,10 +120,7 @@ def _pg_engine(cfg: dict):
 
 
 def _pg_copy_method(table, conn, keys, data_iter):
-    """SQLAlchemy custom method : bulk insert via PostgreSQL COPY.
-
-    Bien plus rapide que method='multi' pour les tables > 100k lignes.
-    """
+    """Insertion en masse via COPY (bien plus rapide que method='multi')."""
     dbapi_conn = conn.connection
     with dbapi_conn.cursor() as cur:
         buf = io.StringIO()
@@ -209,7 +187,7 @@ def main() -> int:
     for name in TABLES:
         try:
             results[name] = _export_table(s3, engine, cfg, name)
-        except Exception as exc:  # pragma: no cover - garde-fou
+        except Exception as exc:
             log.error("[%s] echec : %s", name, exc)
             results[name] = -1
 

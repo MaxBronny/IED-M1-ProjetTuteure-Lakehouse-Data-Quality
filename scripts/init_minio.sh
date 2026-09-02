@@ -11,29 +11,13 @@
 # =====================================================================
 
 # =====================================================================
-# init_minio.sh - Initialisation du stockage MinIO du projet Lakehouse
+# Cree le bucket lakehouse et ses prefixes bronze/, silver/, gold/ et
+# quality_reports/. Idempotent : relancable sans effet de bord.
+# Utilise le client mc via docker run (pas d'installation locale).
 #
-# Cree le bucket unique `lakehouse` et les quatre prefixes attendus
-# par le cahier des charges :
-#
-#   s3://lakehouse/
-#   |- bronze/
-#   |- silver/
-#   |- gold/
-#   |- quality_reports/
-#
-# Le script est idempotent : il peut etre relance sans effet de bord.
-# Il utilise le client `mc` (image minio/mc) via `docker run`, ce qui
-# evite d'imposer une installation locale de mc.
-#
-# Prerequis :
-#   - Docker disponible
-#   - Le service `minio` du compose est lance (`make up`)
-#   - Un fichier `.env` (ou variables d'environnement) fournit
-#     MINIO_ROOT_USER et MINIO_ROOT_PASSWORD
-#
-# Usage :
-#   ./scripts/init_minio.sh
+# Prerequis : Docker, service minio lance (make up), MINIO_ROOT_USER et
+# MINIO_ROOT_PASSWORD dans .env ou l'environnement.
+# Usage : ./scripts/init_minio.sh
 # =====================================================================
 
 set -euo pipefail
@@ -79,8 +63,8 @@ done
 echo ">>> MinIO est disponible."
 
 # --- Helper : execution de mc dans un container jetable --------------
-# `--network host` permet d'atteindre localhost:9000 expose par le compose
-# sans avoir a connaitre le nom genere du reseau Docker du projet.
+# --network host : atteint localhost:9000 sans connaitre le nom du reseau
+# Docker du projet.
 mc_run() {
   docker run --rm --network host \
     --entrypoint /bin/sh \
@@ -93,8 +77,7 @@ echo ">>> Creation du bucket '${BUCKET}' (si absent)."
 mc_run "mc mb --ignore-existing local/${BUCKET}"
 
 # --- Creation des prefixes via objets .keep vides --------------------
-# S3 / MinIO ne stocke pas de "dossiers" : un prefixe n'existe que s'il
-# y a au moins un objet derriere. On uploade un .keep vide par prefixe.
+# S3 n'a pas de dossiers : un prefixe n'existe que s'il contient un objet.
 echo ">>> Creation des prefixes ${PREFIXES[*]}."
 TMP_KEEP="$(mktemp)"
 trap 'rm -f "${TMP_KEEP}"' EXIT

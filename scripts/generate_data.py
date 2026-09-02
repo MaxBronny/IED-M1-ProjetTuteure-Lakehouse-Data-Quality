@@ -9,54 +9,30 @@
 #   Pour exécuter : python3 scripts/generate_data.py [--scale N]
 # =====================================================================
 
-"""Genere les donnees d'entree de la couche Bronze a partir des CSV Olist bruts.
+"""Genere les trois sources d'entree du Lakehouse a partir des CSV Olist.
 
-Ce script construit trois sources de donnees heterogenes destinees a alimenter
-la couche Bronze du Lakehouse. L'objectif est de simuler un environnement
-realiste comportant plusieurs formats et plusieurs cadences d'arrivee, afin
-de tester l'ingestion multi-format et les contrats de qualite en aval.
+* Source A : CSV journaliers de transactions aplaties (orders x order_items
+  x order_payments x customers), une ligne par ligne de commande.
+* Source B : JSON Lines journaliers d'evenements utilisateurs synthetiques
+  (login, page_view, add_to_cart, purchase, logout), coherents avec les
+  commandes de la source A : une session complete par commande, plus
+  quelques sessions de simple navigation.
+* Source C : Parquet mensuels du referentiel produits, en SCD2
+  (valid_from / valid_to) pour garder l'historique du catalogue.
 
-* Source A : fichiers CSV journaliers contenant les transactions aplaties
-  (jointure des tables orders, order_items, order_payments et customers
-  d'Olist). Une ligne = une ligne de commande, avec le client, le paiement
-  et l'horodatage de la commande.
-* Source B : fichiers JSON Lines journaliers contenant des evenements
-  utilisateurs entierement synthetiques (login, page_view, add_to_cart,
-  purchase, logout). Les sessions sont reconstruites de maniere coherente
-  avec les achats de la Source A : pour chaque commande, on emet une
-  session complete (login -> consultations -> ajouts panier -> achat ->
-  deconnexion), plus quelques sessions orphelines de simple navigation.
-* Source C : fichiers Parquet mensuels contenant le referentiel des
-  produits, structure facon SCD2 (slowly changing dimension de type 2)
-  avec les colonnes ``valid_from`` et ``valid_to``. Cela permet de garder
-  l'historique des changements de catalogue dans le temps.
+--scale N gonfle le volume : chaque transaction d'origine est augmentee de
+N - 1 lignes synthetiques (Faker) qui reutilisent le catalogue et la
+distribution des prix, avec de nouveaux identifiants et un leger jitter
+sur montants et horodatages. La coherence statistique est preservee.
 
-Le script peut faire varier le volume des donnees produites grace au
-parametre ``--scale``. Pour ``--scale N``, chaque transaction d'origine
-est augmentee de ``N - 1`` lignes synthetiques generees via la
-bibliotheque Faker. Les nouvelles lignes reutilisent le catalogue produit
-et la distribution de prix d'origine, mais recoivent de nouveaux
-identifiants et un leger jitter sur les montants et les horodatages.
-Cela permet d'augmenter la volumetrie sans casser la coherence
-statistique des donnees.
+Usage :
+    python scripts/generate_data.py --input-dir data/initial \
+        --output-dir data/generated --scale 1 --seed 42
 
-Usage
------
-::
-
-    python scripts/generate_data.py \
-        --input-dir data/initial \
-        --output-dir data/generated \
-        --scale 1 \
-        --seed 42
-
-Le script est idempotent : a chaque execution, le repertoire
-``data/generated/`` est d'abord vide puis reconstruit a l'identique
-(a graine ``--seed`` egale). Cette propriete garantit la reproductibilite
-des experimentations menees plus tard sur le pipeline.
+Idempotent : data/generated/ est vide puis reconstruit a l'identique a
+seed egale, ce qui rend les experimentations reproductibles.
 """
 
-from __future__ import annotations
 
 import argparse
 import json
@@ -89,7 +65,7 @@ log = logging.getLogger("generate_data")
 # Constants
 # ---------------------------------------------------------------------------
 
-#: Brazilian states used to draw synthetic customer locations.
+# Brazilian states used to draw synthetic customer locations.
 BR_STATES = [
     "SP", "RJ", "MG", "RS", "PR", "BA", "SC", "DF", "GO", "PE",
     "CE", "ES", "PA", "MT", "MS", "PB", "RN", "AL", "PI", "TO",
@@ -98,9 +74,8 @@ BR_STATES = [
 DEVICES = ["mobile", "desktop", "tablet"]
 BROWSERS = ["chrome", "firefox", "safari", "edge"]
 
-#: Target end date for the date-shift transposition. The original Olist data
-#: ends in October 2018; we shift the whole window so that the maximum date
-#: lands on March 2025.
+# Les donnees Olist s'arretent en octobre 2018 : on decale toute la fenetre
+# pour que la date max tombe en mars 2025.
 TARGET_MAX_DATE = pd.Timestamp("2025-03-31")
 
 
@@ -109,7 +84,7 @@ TARGET_MAX_DATE = pd.Timestamp("2025-03-31")
 # ---------------------------------------------------------------------------
 
 def reset_dir(path: Path) -> None:
-    """Remove ``path`` if it exists then re-create it (idempotency)."""
+    """Remove path if it exists then re-create it (idempotency)."""
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
@@ -167,10 +142,8 @@ def read_source_a(input_dir: Path) -> pd.DataFrame:
 
 
 def shift_dates_to_recent(df: pd.DataFrame) -> pd.DataFrame:
-    """Shift ``order_purchase_timestamp`` so the max date becomes March 2025.
-
-    The original distribution / spacing of orders is preserved — only a
-    constant offset is added.
+    """Decale les dates d'un offset constant pour que la plus recente tombe en
+    mars 2025 ; l'espacement entre commandes est conserve.
     """
     current_max = df["order_purchase_timestamp"].max()
     offset = TARGET_MAX_DATE - current_max
@@ -195,13 +168,9 @@ def augment_source_a(
     faker: Faker,
     rng_seed: int,
 ) -> pd.DataFrame:
-    """Augment Source A by ``scale - 1`` synthetic rows per original row.
-
-    Synthetic rows reuse the original product catalogue and city/state
-    distribution but receive new ``order_id`` / ``customer_id`` (uuid4) and a
-    price within ±20 % of the original. The ``order_purchase_timestamp`` is
-    jittered within ±12 h to avoid stacking too many synthetic rows on the
-    same instant while staying on the same day.
+    """Ajoute scale - 1 lignes synthetiques par ligne d'origine : meme catalogue
+    et memes villes, nouveaux identifiants (uuid4), prix a +/-20 %, horodatage
+    decale de +/-12 h dans la meme journee.
     """
     if scale <= 1:
         return df.reset_index(drop=True)
@@ -209,9 +178,8 @@ def augment_source_a(
     log.info("Augmenting Source A with scale=%d (Faker)", scale)
     extra_count = scale - 1
 
-    # Vectorised generation: replicate original frame `extra_count` times,
-    # then mutate the noisy columns. This is dramatically faster than a
-    # per-row Python loop and still relies on Faker for ids/cities.
+    # Version vectorisee : on replique le frame extra_count fois puis on bruite
+    # les colonnes concernees (bien plus rapide qu'une boucle par ligne).
     rng = pd.Series(range(len(df))).sample(
         n=len(df) * extra_count,
         replace=True,
@@ -269,12 +237,9 @@ def generate_events_for_day(
     faker: Faker,
     rng,
 ) -> Iterable[dict]:
-    """Yield event dicts for a single day's transactions.
-
-    For each *order* we emit a coherent session: ``login`` →
-    ``page_view`` → ``add_to_cart`` → ``purchase`` → ``logout``.
-    Additionally, ~3 orphan ``page_view``-only sessions are emitted per
-    purchasing session.
+    """Evenements d'une journee : une session complete par commande (login,
+    page_view, add_to_cart, purchase, logout) plus environ 3 sessions
+    orphelines de navigation par achat.
     """
     # Group by order to keep one session per order
     for order_id, items in day_df.groupby("order_id", sort=False):

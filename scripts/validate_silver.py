@@ -9,33 +9,23 @@
 #   Pour exécuter : make validate-silver
 # =====================================================================
 
-"""Validation Silver - execute les expectations Silver sur les donnees Parquet.
+"""Quality gate Silver : execute les suites Silver sur les Parquet de MinIO.
 
-Ce script telecharge les Parquet ecrits par ``spark/jobs/transform_silver.py``
-dans ``s3a://lakehouse/silver/`` (via le SDK MinIO), puis applique les
-trois suites d'expectations Silver definies dans
-``great_expectations/expectations/silver_source_*.json``.
+Le script telecharge les Parquet ecrits par transform_silver.py sous
+s3a://lakehouse/silver/ (SDK minio) et applique les trois suites
+great_expectations/expectations/silver_source_*.json, avec le meme moteur
+d'evaluation que validate_bronze.py.
 
-Particularites par rapport au validateur Bronze :
+Deux particularites : les colonnes de partition (year/month/day) sont
+reconstruites depuis les chemins, et un value_set de la forme
+"$ref:source_c.product_id" est remplace par les valeurs reelles de la
+colonne (source_c est validee en premier) : c'est l'integrite
+referentielle declaree dans contracts/silver/*.yaml.
 
-* Lecture Parquet depuis MinIO (necessite ``minio`` et ``pyarrow``,
-  installes a la volee si absents).
-* Resolution des references referentielles : un ``value_set`` egal a
-  la chaine ``"$ref:source_c.product_id"`` est remplace par les valeurs
-  reelles de la colonne ``product_id`` de ``source_c`` (validee en
-  premier). Cette regle materialise la coherence referentielle simple
-  declaree dans ``contracts/silver/*.yaml``.
-
-Le moteur d'evaluation reutilise ``scripts.validate_bronze`` afin de
-garantir la coherence de comportement entre Bronze et Silver.
-
-Code retour :
-    0  toutes les expectations critiques passent
-    1  au moins une expectation critique echoue
-    2  erreur technique (donnees manquantes, etc.)
+Code retour : 0 = toutes les expectations critiques passent, 1 = au moins
+une echoue, 2 = erreur technique.
 """
 
-from __future__ import annotations
 
 import argparse
 import io
@@ -97,14 +87,8 @@ _PARTITION_PATTERN = re.compile(r"(year|month|day)=(\d+)")
 
 
 def _parse_partition_columns(object_name: str) -> dict[str, int]:
-    """Extrait les colonnes de partitionnement encodees dans le chemin.
-
-    Spark ecrit Silver avec ``partitionBy(year, month[, day])``. Les
-    valeurs sont encodees dans le chemin (ex. ``year=2023/month=10/
-    day=15/``) et ne sont PAS incluses dans le Parquet lui-meme. Lors
-    d'une lecture via ``pd.read_parquet(BytesIO)``, ces colonnes sont
-    donc absentes et les expectations Silver qui les attendent
-    echouent. On les reconstruit ici.
+    """Colonnes de partition (year/month/day) lues dans le chemin : Spark les
+    encode dans les noms de dossiers, pas dans le Parquet.
     """
     return {
         name: int(value)
@@ -115,14 +99,9 @@ def _parse_partition_columns(object_name: str) -> dict[str, int]:
 def load_silver_source(
     client, bucket: str, prefix: str, source_name: str
 ) -> pd.DataFrame:
-    """Telecharge tous les Parquet sous bucket/prefix et concatene en un DF.
-
-    Le prefixe est typiquement ``silver/<source>/``. Les colonnes de
-    partitionnement (year/month/day) encodees dans le chemin des
-    fichiers sont reinjectees dans chaque sous-DataFrame avant
-    concatenation, pour coller au contrat Silver declare dans
-    ``contracts/silver/*.yaml`` et aux suites d'expectations
-    associees.
+    """Telecharge tous les Parquet sous bucket/prefix (silver/<source>/) et les
+    concatene, en reinjectant les colonnes de partition attendues par le
+    contrat Silver.
     """
     objects = list(client.list_objects(bucket, prefix=prefix, recursive=True))
     parquet_objs = [o for o in objects if o.object_name.endswith(".parquet")]
@@ -159,10 +138,8 @@ _REF_PATTERN = re.compile(r"^\$ref:(?P<source>[a-z0-9_]+)\.(?P<column>[a-z0-9_]+
 
 
 def resolve_references(suite: dict, frames: dict[str, pd.DataFrame]) -> dict:
-    """Remplace toute kwarg ``value_set`` de la forme ``$ref:src.col`` par
-    les valeurs reelles de cette colonne dans le DataFrame correspondant.
-
-    Modifie une copie de la suite, ne mute pas l'original.
+    """Remplace les value_set de la forme $ref:src.col par les valeurs reelles de
+    la colonne (sur une copie de la suite).
     """
     import copy
     suite = copy.deepcopy(suite)
@@ -177,9 +154,8 @@ def resolve_references(suite: dict, frames: dict[str, pd.DataFrame]) -> dict:
             ref_column = m.group("column")
             ref_df = frames.get(ref_source)
             if ref_df is None or ref_column not in ref_df.columns:
-                # Pas de reference disponible : transformation non possible.
-                # On laisse la kwarg telle quelle ; evaluate_expectation
-                # echouera proprement.
+                # pas de reference disponible : on laisse la kwarg telle quelle,
+                # evaluate_expectation echouera proprement
                 log.warning(
                     "Reference %s.%s introuvable, expectation ignoree.",
                     ref_source, ref_column,
@@ -278,9 +254,8 @@ def main() -> int:
             suite = _json.load(f)
         resolved_suite = resolve_references(suite, frames)
 
-        # Reuse run_suite logic by writing the resolved suite to a temp dict.
-        # run_suite reads from a file path: re-implement the loop locally
-        # to use the in-memory resolved suite.
+        # run_suite lit un fichier : on refait la boucle ici sur la suite
+        # resolue en memoire
         passed, cf, wf, details = _run_in_memory_suite(df, resolved_suite)
         total_passed += passed
         total_critical_failed += cf

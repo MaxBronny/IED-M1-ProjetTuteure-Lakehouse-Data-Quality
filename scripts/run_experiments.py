@@ -9,74 +9,32 @@
 #   Pour exécuter : python3 scripts/run_experiments.py
 # =====================================================================
 
-"""Orchestre le protocole experimental S7 : 7 types de corruption x 2 configs.
+"""Orchestre la campagne : 7 types de corruption x 2 configurations.
 
-Ce script est le pendant de ``scripts/inject_corruptions.py`` (production
-des datasets corrompus) cote Airflow : pour chaque type de corruption du
-plan d'experiences (tableau 5 du cahier des charges), il declenche deux
-executions du DAG ``lakehouse_pipeline`` :
+Pour chaque type du plan d'experiences, le script declenche deux runs du
+DAG lakehouse_pipeline via le conteneur lakehouse_airflow_scheduler :
+  * baseline : enable_quality_gates=False, les QG sont des no-op et la
+    corruption traverse tout le pipeline jusqu'a Gold ;
+  * governed : enable_quality_gates=True, les QG doivent bloquer.
+Il ne modifie ni le DAG ni les contrats : seuls les params du DAG
+(enable_quality_gates, data_subdir) changent.
 
-* **baseline** : le DAG est trigger avec ``enable_quality_gates=False`` ;
-  les taches ``qg_bronze`` / ``qg_silver`` retournent un no-op. Les
-  donnees corrompues traversent tout le pipeline jusqu'a Gold.
-* **governed** : le DAG est trigger avec ``enable_quality_gates=True`` ;
-  les quality gates sont actifs et sont censes bloquer la propagation.
+run_id = exp__<type>__<config>__<ts_utc>, ce qui permet de retrouver tous
+les runs de la campagne dans audit_runs (prefixe exp__). Chaque trigger est
+aussi journalise dans experiments/runs.csv.
 
-Le script ne modifie pas le DAG ni les contrats : il s'appuie uniquement
-sur les deux ``params`` ajoutes au DAG (``enable_quality_gates`` et
-``data_subdir``) et sur le runner Airflow deja disponible dans le
-conteneur ``lakehouse_airflow_scheduler``.
-
-Nommage des runs
-----------------
-``run_id = exp__<corruption_type>__<config>__<ts_utc>``
-
-Exemples ::
-
-    exp__schema_drift__baseline__20260424T150000Z
-    exp__schema_drift__governed__20260424T150030Z
-
-Tous les runs du protocole S7 sont donc retrouvables par ::
-
-    SELECT * FROM audit_runs WHERE run_id LIKE 'exp\\_\\_%' ESCAPE '\\';
-
-Chaque ligne ``audit_runs`` enregistree par ``register_run_end`` contient
-par ailleurs la configuration complete du run dans ``details.conf``
-(y compris ``enable_quality_gates`` et ``data_subdir``).
-
-Journal des runs
-----------------
-Le script append une ligne dans ``experiments/runs.csv`` par trigger, ce
-qui fournit un index lisible a la main et rejouable (diffables, versionnable
-par Git).
-
-Usage
------
-::
-
-    # Prepare les 7 datasets corrompus + declenche les 14 runs.
-    python scripts/run_experiments.py
-
-    # Prepare les datasets mais ne declenche rien (utile en CI ou pour
-    # relancer plus tard).
-    python scripts/run_experiments.py --inject-only
-
-    # Declenche les runs en reutilisant des datasets corrompus deja
-    # presents (pas de re-injection).
-    python scripts/run_experiments.py --trigger-only
-
-    # Restreindre a quelques types / configs (ex. preuve de concept).
+Usage :
+    python scripts/run_experiments.py                 # injection + 14 runs
+    python scripts/run_experiments.py --inject-only   # datasets seulement
+    python scripts/run_experiments.py --trigger-only  # runs seulement
     python scripts/run_experiments.py --types schema_drift,null_spike
     python scripts/run_experiments.py --configs baseline
 
-Code retour :
-    0  toutes les etapes demandees se sont executees (pour --trigger,
-       cela signifie que le dispatcher Airflow a accepte les triggers ;
-       la duree reelle des runs est independante de cet exit code).
-    2  erreur d'environnement (stack Docker absente, argument invalide).
+Code retour : 0 = etapes demandees executees (les triggers ont ete
+acceptes par Airflow, la duree des runs est independante), 2 = erreur
+d'environnement (stack absente, argument invalide).
 """
 
-from __future__ import annotations
 
 import argparse
 import csv
@@ -105,12 +63,9 @@ log = logging.getLogger("run_experiments")
 # Plan d'experiences (tableau 5 du cahier des charges)
 # ---------------------------------------------------------------------------
 
-#: Pour chaque type de corruption : le couple (sources ciblees, nb incidents
-#: indicatif). Les sources decoulent directement de la colonne "Source" du
-#: tab:exp. Le "Nb incidents" est traduit en taux effectif en combinant
-#: ``--rate`` avec ``--severity`` dans ``inject_corruptions.py`` (qui opere
-#: par probabilite et non par nombre exact) ; le manifest JSONL produit
-#: enregistre le nombre reellement injecte.
+# Par type : sources ciblees et nombre d'incidents indicatif du plan
+# d'experiences. Le taux effectif vient de --rate et --severity ; le manifest
+# enregistre le nombre reellement injecte.
 EXPERIMENT_PLAN: dict[str, dict] = {
     "schema_drift":     {"sources": ["source_a", "source_b", "source_c"], "target_incidents": 5},
     "null_spike":       {"sources": ["source_a", "source_b"],             "target_incidents": 10},
@@ -146,19 +101,13 @@ def _now_utc_compact() -> str:
 
 
 def _config_to_enable_flag(config: str) -> bool:
-    """Traduit la config en valeur du param DAG ``enable_quality_gates``.
-
-    governed -> True (quality gates actifs), baseline -> False (no-op).
-    """
+    """governed -> True, baseline -> False (param DAG enable_quality_gates)."""
     return config == "governed"
 
 
 def _run_id(corruption_type: str, config: str, ts: str) -> str:
-    """Run_id structure ``exp__<type>__<config>__<ts>``.
-
-    Ce format est un contrat implicite : ``collect_results.py`` et les
-    requetes SQL d'analyse (LIKE 'exp\\_\\_%') le decomposent pour retrouver
-    le type de corruption et la configuration de chaque run dans audit_runs.
+    """run_id au format exp__<type>__<config>__<ts>, decompose ensuite par
+    collect_results.py et les requetes SQL d'analyse.
     """
     return f"exp__{corruption_type}__{config}__{ts}"
 
@@ -188,9 +137,8 @@ def inject_dataset(
     severity: str,
     seed: int,
 ) -> tuple[Path, Path]:
-    """Appelle ``scripts/inject_corruptions.py`` pour un type donne.
-
-    Retourne le couple (dataset_dir, manifest_path).
+    """Lance inject_corruptions.py pour un type ; retourne (dataset_dir,
+    manifest_path).
     """
     plan = EXPERIMENT_PLAN[corruption_type]
     dataset_dir = output_dir / corruption_type
@@ -232,10 +180,8 @@ def trigger_dag(
     run_id: str,
     conf: dict,
 ) -> dict:
-    """Declenche le DAG via ``docker exec airflow dags trigger``.
-
-    Retourne un dict avec ``run_id``, ``status`` (accepted/rejected) et
-    ``stderr`` en cas d'erreur pour traçabilite.
+    """Declenche le DAG (docker exec airflow dags trigger) ; retourne run_id,
+    status et stderr eventuel.
     """
     conf_json = json.dumps(conf, separators=(",", ":"), ensure_ascii=False)
     cmd = [
@@ -264,13 +210,9 @@ def wait_for_run_completion(
     poll_interval: int,
     timeout_seconds: int,
 ) -> str:
-    """Bloque jusqu'a ce que ``audit_runs`` passe le run en etat terminal.
-
-    Indispensable au mode sequentiel : permet de s'assurer qu'un run est
-    termine avant d'en declencher un suivant, ce qui supprime la
-    contention de RAM et les conflits d'ecriture MinIO observes lors de
-    triggers simultanes. Retourne le statut final (``success`` / ``failed``)
-    ou ``timeout`` / ``unknown``.
+    """Attend que audit_runs passe le run en etat terminal. Necessaire en mode
+    sequentiel pour eviter la contention RAM et les conflits d'ecriture MinIO.
+    Retourne success / failed / timeout / unknown.
     """
     start = time.monotonic()
     last_status: str = "unknown"
@@ -310,11 +252,8 @@ CSV_HEADER = (
 
 
 def append_run_row(csv_path: Path, row: dict) -> None:
-    """Ajoute une ligne au journal CSV des declenchements (experiments/runs.csv).
-
-    Append-only avec en-tete ecrit au premier passage : le journal survit
-    aux campagnes successives et garde la trace de chaque trigger meme si
-    le run Airflow echoue ensuite.
+    """Ajoute une ligne au journal experiments/runs.csv (append-only, en-tete au
+    premier passage).
     """
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     new_file = not csv_path.exists()
@@ -330,14 +269,9 @@ def append_run_row(csv_path: Path, row: dict) -> None:
 # ---------------------------------------------------------------------------
 
 def run(args: argparse.Namespace) -> int:
-    """Orchestre la campagne : validation du plan, injection, declenchements.
-
-    Deroule en trois temps : (1) controle des types/configs demandes
-    contre le plan d'experimentation ; (2) production des datasets
-    corrompus via inject_corruptions (sauf --trigger-only) ; (3)
-    declenchement des runs Airflow un a un avec ``--conf`` (sauf
-    --inject-only), journalises dans experiments/runs.csv.
-    Retourne 0 si tout est declenche, 2 en cas d'erreur de plan ou de stack.
+    """Campagne complete : controle du plan, injection des datasets (sauf
+    --trigger-only), declenchement des runs un a un (sauf --inject-only).
+    Retourne 0, ou 2 en cas d'erreur de plan ou de stack.
     """
     requested_types = [t.strip() for t in args.types.split(",") if t.strip()]
     unknown = [t for t in requested_types if t not in EXPERIMENT_PLAN]
@@ -405,8 +339,8 @@ def run(args: argparse.Namespace) -> int:
     triggers: list[dict] = []
     for corruption_type in requested_types:
         dataset_dir, manifest_path = dataset_paths[corruption_type]
-        # ``data_subdir`` est interprete par le DAG relativement a
-        # ``/opt/data/`` monte depuis ``./data``.
+        # data_subdir est interprete par le DAG relativement a
+        # /opt/data/ monte depuis ./data.
         try:
             data_subdir = dataset_dir.resolve().relative_to(Path("data").resolve()).as_posix()
         except ValueError:

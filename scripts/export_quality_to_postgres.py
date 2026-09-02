@@ -9,48 +9,28 @@
 #   Pour exécuter : make export-qa
 # =====================================================================
 
-"""Materialise les donnees de qualite dans PostgreSQL pour le dashboard QA.
+"""Construit les tables qualite du dashboard QA dans PostgreSQL (schema gold).
 
-Deux sources de verite dans le projet alimentent ce script :
+Deux sources : la table audit_runs (volumes par couche et par source dans
+le champ JSONB details) et les rapports JSON des quality gates
+(reports/bronze_report_*.json et silver_report_*.json).
 
-1. La table ``audit_runs`` (PostgreSQL) : une ligne par execution du DAG,
-   contenant run_id, commit_hash, timestamps, volumes par couche, et un
-   champ JSONB ``details`` qui embarque par source :
-     * bronze_count, after_nulls, silver_count, dropped_nulls, dropped_dedup
+Deux tables ecrites dans le schema gold, pour reutiliser la connexion
+Superset deja configuree :
+  * gold.qa_source_volumes : volumes Bronze -> Silver par run et par source,
+    avec taux de completude et de duplicats ;
+  * gold.qa_checks : pass/fail des expectations par run, couche et source,
+    avec taux d'echec.
+Idempotent : chaque table est droppee puis recreee.
 
-2. Les rapports JSON de quality gates (``reports/bronze_report_*.json``
-   et ``reports/silver_report_*.json``) produits par
-   ``scripts/validate_bronze.py`` et ``scripts/validate_silver.py``.
-   Contiennent par source le detail des expectations :
-     * passed, critical_failed, warning_failed (et l'ancien format
-       passed/failed pour les rapports Bronze d'avant S3).
+A lancer depuis le scheduler Airflow :
+    docker exec -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
+        lakehouse_airflow_scheduler python /opt/scripts/export_quality_to_postgres.py
 
-Deux tables sont ecrites dans le schema ``gold`` (choix pragmatique :
-reutiliser la DB connection Superset deja configuree pour la couche
-Gold, pas de nouveau secret a gerer) :
-
-  * ``gold.qa_source_volumes`` : volumes Bronze -> Silver par run x source,
-    avec taux de completude et de duplicats derives.
-  * ``gold.qa_checks`` : pass/fail des expectations par run x couche x source,
-    avec taux d'echec derive.
-
-Script idempotent : chaque table est droppee puis recreee et remplie.
-
-Lancement typique (depuis le scheduler Airflow qui dispose de psycopg2,
-pandas, sqlalchemy) :
-
-    docker exec \
-        -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
-        lakehouse_airflow_scheduler \
-        python /opt/scripts/export_quality_to_postgres.py
-
-Code retour :
-    0  les deux tables ont ete materialisees
-    1  erreur d'ecriture / lecture
-    2  configuration manquante
+Code retour : 0 = OK, 1 = erreur de lecture ou d'ecriture,
+2 = configuration manquante.
 """
 
-from __future__ import annotations
 
 import csv
 import io
@@ -127,12 +107,9 @@ def _pg_copy_method(table, conn, keys, data_iter):
 # ---------------------------------------------------------------------------
 
 def build_qa_source_volumes(engine) -> pd.DataFrame:
-    """Depli les compteurs Bronze/Silver par source depuis audit_runs.details.
-
-    Ne retient que les runs ayant un details.silver.sources non vide. Calcule
-    completeness_rate = 1 - dropped_nulls / bronze_count et
-    duplicate_rate = dropped_dedup / bronze_count (0 si bronze_count = 0).
-    """
+    """Compteurs Bronze/Silver par run et par source (audit_runs.details),
+    avec completeness_rate = 1 - dropped_nulls/bronze_count et
+    duplicate_rate = dropped_dedup/bronze_count."""
     sql = text(
         """
         SELECT
