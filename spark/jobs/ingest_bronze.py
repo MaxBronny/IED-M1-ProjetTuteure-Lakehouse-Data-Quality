@@ -9,38 +9,26 @@
 #   Pour exécuter : make ingest (spark-submit dans le conteneur spark-master) ; aussi déclenché par le DAG Airflow.
 # =====================================================================
 
-"""Job PySpark d'ingestion Bronze des trois sources heterogenes du Lakehouse.
+"""Job Spark d'ingestion : copie les trois sources dans la couche Bronze.
 
-Ce job lit les fichiers produits par ``scripts/generate_data.py`` depuis le
-repertoire local monte dans le conteneur Spark, puis ecrit chaque source
-dans la couche Bronze sur MinIO via le connecteur S3A. La convention de
-stockage suit le cahier des charges (un bucket unique ``lakehouse``, avec
-les prefixes ``bronze/``, ``silver/``, ``gold/``, ``quality_reports/``).
+Le job lit les fichiers produits par scripts/generate_data.py (dossier monte
+dans le conteneur Spark) et les ecrit tels quels dans MinIO, via le
+connecteur S3A, dans le bucket lakehouse :
 
-Sources et partitionnement :
+* Source A (CSV journaliers)  -> bronze/source_a/year=YYYY/month=MM/day=DD/
+  (date prise dans order_purchase_timestamp)
+* Source B (JSON Lines)       -> bronze/source_b/year=YYYY/month=MM/day=DD/
+  (date prise dans timestamp)
+* Source C (Parquet mensuels) -> bronze/source_c/year=YYYY/month=MM/
+  (date prise dans valid_from)
 
-* Source A (CSV journaliers) ->
-    ``s3a://lakehouse/bronze/source_a/year=YYYY/month=MM/day=DD/``
-    partitionne par jour, derive de ``order_purchase_timestamp``.
-* Source B (JSON Lines journaliers) ->
-    ``s3a://lakehouse/bronze/source_b/year=YYYY/month=MM/day=DD/``
-    partitionne par jour, derive de ``timestamp``.
-* Source C (Parquet mensuels SCD2) ->
-    ``s3a://lakehouse/bronze/source_c/year=YYYY/month=MM/``
-    partitionne par mois, derive de ``valid_from``.
+Le format d'origine est conserve (CSV, JSON, Parquet) : c'est Silver qui
+convertira tout en Parquet. Le job peut etre relance sans creer de doublon :
+en mode overwrite avec partitionOverwriteMode=dynamic, Spark ne reecrit que
+les sous-dossiers (partitions) presents dans les donnees lues, les autres
+restent en place.
 
-Le format d'origine est conserve en Bronze (CSV pour A, JSON pour B,
-Parquet pour C). La conversion vers un format unique (Parquet) sera la
-responsabilite de la couche Silver.
-
-Le job est concu pour etre rejouable sans effet de bord :
-``spark.sql.sources.partitionOverwriteMode = dynamic`` combine a un mode
-``overwrite`` n'ecrase que les partitions effectivement reproduites par
-le DataFrame d'entree. Les autres partitions Bronze restent intactes.
-
-Lancement typique depuis le conteneur Spark master :
-
-::
+Lancement depuis le conteneur Spark master :
 
     docker compose exec \\
         -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \\
@@ -48,20 +36,17 @@ Lancement typique depuis le conteneur Spark master :
         --packages org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262 \\
         /opt/spark-jobs/ingest_bronze.py
 
-L'option ``--packages`` est obligatoire : l'image ``apache/spark:3.5.3``
-ne contient pas le connecteur S3A par defaut. Les JARs sont resolus par
-Ivy au premier lancement (mise en cache locale ensuite). Configurer
-``spark.jars.packages`` dans la SparkSession ne suffit pas : la JVM
-demarree par ``spark-submit`` est deja active a ce moment-la.
+--packages est obligatoire : l'image apache/spark:3.5.3 n'embarque pas le
+connecteur S3A (les JARs sont telecharges au premier lancement puis gardes
+en cache). Le declarer seulement dans la SparkSession ne suffit pas : la JVM
+est deja demarree a ce moment-la.
 
-Variables d'environnement reconnues :
-
-* ``S3_ENDPOINT``        (defaut : ``http://minio:9000``)
-* ``MINIO_ROOT_USER``    (obligatoire, ou ``AWS_ACCESS_KEY_ID``)
-* ``MINIO_ROOT_PASSWORD``(obligatoire, ou ``AWS_SECRET_ACCESS_KEY``)
-* ``BRONZE_BASE``        (defaut : ``s3a://lakehouse/bronze``)
-* ``INPUT_BASE``         (defaut : ``/opt/data/generated``)
+Variables d'environnement : S3_ENDPOINT (defaut http://minio:9000),
+MINIO_ROOT_USER / MINIO_ROOT_PASSWORD (obligatoires, ou AWS_ACCESS_KEY_ID /
+AWS_SECRET_ACCESS_KEY), BRONZE_BASE (defaut s3a://lakehouse/bronze),
+INPUT_BASE (defaut /opt/data/generated).
 """
+
 
 from __future__ import annotations
 
@@ -90,7 +75,7 @@ log = logging.getLogger("ingest_bronze")
 # Constantes
 # ---------------------------------------------------------------------------
 
-#: Versions des JARs S3A. Hadoop 3.3.4 est l'apparie de Spark 3.5.x.
+# Versions des JARs S3A : Hadoop 3.3.4 est la version qui va avec Spark 3.5.x.
 HADOOP_AWS_VERSION = "3.3.4"
 AWS_SDK_VERSION = "1.12.262"
 
@@ -107,10 +92,8 @@ SPARK_PACKAGES = ",".join(
 # ---------------------------------------------------------------------------
 
 def _read_env() -> dict:
-    """Lit la configuration depuis l'environnement, sans valeurs en dur.
-
-    Leve KeyError avec un message explicite si les credentials MinIO
-    ne sont pas fournis.
+    """Lit la configuration dans les variables d'environnement (rien en dur).
+    S'arrete avec un message clair si les identifiants MinIO manquent.
     """
     access_key = os.environ.get("MINIO_ROOT_USER") or os.environ.get(
         "AWS_ACCESS_KEY_ID"
@@ -179,12 +162,9 @@ def _write_partitioned(
     fmt: str,
     partition_cols: list[str],
 ) -> None:
-    """Ecrit ``df`` au format ``fmt``, partitionne, en mode overwrite dynamique.
-
-    Le mode dynamique garantit que seules les partitions presentes dans le
-    DataFrame sont ecrasees ; les anciennes partitions restent intactes.
-    Combine au mode ``overwrite``, le job est rejouable sans dupliquer
-    les donnees ni perdre d'historique.
+    """Ecrit df au format fmt, decoupe en partitions. Seules les partitions
+    presentes dans df sont reecrites, les anciennes restent : on peut relancer
+    le job sans doublon ni perte.
     """
     writer = df.write.mode("overwrite").partitionBy(*partition_cols).format(fmt)
 
@@ -245,7 +225,7 @@ def ingest_source_b(spark: SparkSession, cfg: dict) -> bool:
         return False
 
     log.info("[source_b] Lecture de %s/%s", src_dir, pattern)
-    # Spark detecte le schema natif d'un JSONL (un objet JSON par ligne).
+    # Spark deduit lui-meme les colonnes d'un JSONL (un objet JSON par ligne).
     df = spark.read.json(str(src_dir / pattern))
 
     df_part = (

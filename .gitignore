@@ -45,12 +45,10 @@ data/corrupted/
 data/corrupted_exp/
 
 # Logs de campagne d'experimentation (volatiles, conservation locale)
-experiments/logs/
 
 # ---------------------------------------------------------------------------
 # Rapports de qualité (générés par validate_bronze.py)
 # ---------------------------------------------------------------------------
-reports/
 
 # ---------------------------------------------------------------------------
 # Docker (artefacts locaux uniquement)
@@ -86,6 +84,7 @@ superset/superset.db
 # ---------------------------------------------------------------------------
 *.aux
 *.log
+!experiments/logs/*.log
 *.out
 *.toc
 *.fls
@@ -113,4 +112,3 @@ Thumbs.db
 # ---------------------------------------------------------------------------
 # Note : le memoire (sources LaTeX volumineuses) reste hors depot et est
 # rendu separement en PDF. Le plan de travail operationnel, lui, est versionne.
-docs/memoire_pi2/

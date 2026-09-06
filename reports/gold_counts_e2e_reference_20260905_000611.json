@@ -1,0 +1,22 @@
+{
+  "run_tag": "20260905_003300",
+  "file_tag": "e2e_reference_20260905_000611",
+  "tables": {
+    "dim_produit": {
+      "rows": 32951,
+      "status": "ok"
+    },
+    "dim_client": {
+      "rows": 2239016,
+      "status": "ok"
+    },
+    "fact_transactions": {
+      "rows": 86052,
+      "status": "ok"
+    },
+    "fact_evenements": {
+      "rows": 626,
+      "status": "ok"
+    }
+  }
+}

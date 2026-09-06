@@ -1,0 +1,22 @@
+{
+  "run_tag": "20260904_215006",
+  "file_tag": "exp__impossible_value__baseline__20260904T212311Z",
+  "tables": {
+    "dim_produit": {
+      "rows": 32951,
+      "status": "ok"
+    },
+    "dim_client": {
+      "rows": 2239016,
+      "status": "ok"
+    },
+    "fact_transactions": {
+      "rows": 113060,
+      "status": "ok"
+    },
+    "fact_evenements": {
+      "rows": 981,
+      "status": "ok"
+    }
+  }
+}

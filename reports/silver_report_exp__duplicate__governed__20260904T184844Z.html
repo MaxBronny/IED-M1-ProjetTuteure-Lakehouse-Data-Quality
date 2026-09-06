@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport Quality Gate Bronze — exp__duplicate__governed__20260904T184844Z</title>
+<style>
+  body { font-family: sans-serif; margin: 2em; }
+  h1 { color: #2e7d32; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1em; }
+  th, td { border: 1px solid #ccc; padding: 0.5em 0.8em; text-align: left; }
+  th { background: #f5f5f5; }
+  .summary { font-size: 1.1em; margin: 1em 0; }
+</style>
+</head>
+<body>
+<h1>Quality Gate Bronze — PASS</h1>
+<p class="summary">
+  Run ID : <strong>exp__duplicate__governed__20260904T184844Z</strong><br>
+  Execution : <strong>20260904_191234</strong><br>
+  Resultat : <strong>34</strong> pass,
+  <strong>0</strong> critical fail,
+  <strong>0</strong> warning
+  sur <strong>34</strong> expectations.
+</p>
+<table>
+<thead><tr><th>Source</th><th>Expectation</th><th>Severite</th><th>Resultat</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>source_c</td><td>expect_table_columns_to_match_set</td><td>critical</td><td>&#x2705; PASS</td><td>colonnes presentes</td></tr><tr><td>source_c</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'product_id' sans null</td></tr><tr><td>source_c</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'valid_from' sans null</td></tr><tr><td>source_c</td><td>expect_compound_columns_to_be_unique</td><td>critical</td><td>&#x2705; PASS</td><td>cle composite ['product_id', 'valid_from'] unique</td></tr><tr><td>source_c</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'product_weight_g' dans les bornes</td></tr><tr><td>source_c</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'product_length_cm' dans les bornes</td></tr><tr><td>source_c</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'product_height_cm' dans les bornes</td></tr><tr><td>source_c</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'product_width_cm' dans les bornes</td></tr><tr><td>source_c</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'unit_price' dans les bornes</td></tr><tr><td>source_a</td><td>expect_table_columns_to_match_set</td><td>critical</td><td>&#x2705; PASS</td><td>colonnes presentes</td></tr><tr><td>source_a</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'order_id' sans null</td></tr><tr><td>source_a</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'customer_id' sans null</td></tr><tr><td>source_a</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'product_id' sans null</td></tr><tr><td>source_a</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'order_purchase_timestamp' sans null</td></tr><tr><td>source_a</td><td>expect_compound_columns_to_be_unique</td><td>critical</td><td>&#x2705; PASS</td><td>cle composite ['order_id', 'product_id'] unique</td></tr><tr><td>source_a</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'price' dans les bornes</td></tr><tr><td>source_a</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'freight_value' dans les bornes</td></tr><tr><td>source_a</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'payment_value' dans les bornes</td></tr><tr><td>source_a</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'order_purchase_timestamp' dans la fenetre temporelle</td></tr><tr><td>source_a</td><td>expect_column_values_to_match_regex</td><td>warning</td><td>&#x2705; PASS</td><td>'customer_state' match regex</td></tr><tr><td>source_a</td><td>expect_column_values_to_be_in_set</td><td>critical</td><td>&#x2705; PASS</td><td>'payment_type' valeurs dans le set</td></tr><tr><td>source_a</td><td>expect_column_values_to_be_in_set</td><td>critical</td><td>&#x2705; PASS</td><td>'product_id' valeurs dans le set</td></tr><tr><td>source_b</td><td>expect_table_columns_to_match_set</td><td>critical</td><td>&#x2705; PASS</td><td>colonnes presentes</td></tr><tr><td>source_b</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'event_id' sans null</td></tr><tr><td>source_b</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'timestamp' sans null</td></tr><tr><td>source_b</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'event_type' sans null</td></tr><tr><td>source_b</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'user_id' sans null</td></tr><tr><td>source_b</td><td>expect_column_values_to_not_be_null</td><td>critical</td><td>&#x2705; PASS</td><td>'session_id' sans null</td></tr><tr><td>source_b</td><td>expect_column_values_to_be_unique</td><td>critical</td><td>&#x2705; PASS</td><td>'event_id' unique</td></tr><tr><td>source_b</td><td>expect_column_values_to_be_between</td><td>critical</td><td>&#x2705; PASS</td><td>'timestamp' dans la fenetre temporelle</td></tr><tr><td>source_b</td><td>expect_column_values_to_be_in_set</td><td>critical</td><td>&#x2705; PASS</td><td>'event_type' valeurs dans le set</td></tr><tr><td>source_b</td><td>expect_column_values_to_be_in_set</td><td>critical</td><td>&#x2705; PASS</td><td>'device' valeurs dans le set</td></tr><tr><td>source_b</td><td>expect_column_values_to_be_in_set</td><td>critical</td><td>&#x2705; PASS</td><td>'browser' valeurs dans le set</td></tr><tr><td>source_b</td><td>expect_column_values_to_be_in_set</td><td>critical</td><td>&#x2705; PASS</td><td>'product_id' valeurs dans le set</td></tr>
+</tbody>
+</table>
+</body>
+</html>

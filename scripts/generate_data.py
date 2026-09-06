@@ -34,6 +34,8 @@ seed egale, ce qui rend les experimentations reproductibles.
 """
 
 
+from __future__ import annotations
+
 import argparse
 import json
 import logging

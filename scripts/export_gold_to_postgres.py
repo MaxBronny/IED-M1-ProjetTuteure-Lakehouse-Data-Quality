@@ -30,6 +30,8 @@ Code retour : 0 = 4 tables ecrites, 1 = lecture ou ecriture en echec,
 """
 
 
+from __future__ import annotations
+
 import csv
 import io
 import logging

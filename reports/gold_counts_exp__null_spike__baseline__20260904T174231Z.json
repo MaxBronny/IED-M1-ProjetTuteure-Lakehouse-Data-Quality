@@ -1,0 +1,22 @@
+{
+  "run_tag": "20260904_180504",
+  "file_tag": "exp__null_spike__baseline__20260904T174231Z",
+  "tables": {
+    "dim_produit": {
+      "rows": 32951,
+      "status": "ok"
+    },
+    "dim_client": {
+      "rows": 2212208,
+      "status": "ok"
+    },
+    "fact_transactions": {
+      "rows": 91759,
+      "status": "ok"
+    },
+    "fact_evenements": {
+      "rows": 626,
+      "status": "ok"
+    }
+  }
+}

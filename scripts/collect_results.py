@@ -37,6 +37,8 @@ Code retour : 0 si le CSV est ecrit, 2 en cas d'erreur technique.
 """
 
 
+from __future__ import annotations
+
 import argparse
 import csv
 import json

@@ -1,0 +1,30 @@
+{
+  "run_tag": "20260904_174609",
+  "file_tag": "exp__null_spike__baseline__20260904T174231Z",
+  "sources": {
+    "source_a": {
+      "bronze_count": 2253000,
+      "after_nulls": 2225883,
+      "silver_count": 2215882,
+      "dropped_nulls": 27117,
+      "dropped_dedup": 10001,
+      "status": "ok"
+    },
+    "source_b": {
+      "bronze_count": 28016839,
+      "after_nulls": 27456376,
+      "silver_count": 27456376,
+      "dropped_nulls": 560463,
+      "dropped_dedup": 0,
+      "status": "ok"
+    },
+    "source_c": {
+      "bronze_count": 790824,
+      "after_nulls": 790824,
+      "silver_count": 790824,
+      "dropped_nulls": 0,
+      "dropped_dedup": 0,
+      "status": "ok"
+    }
+  }
+}

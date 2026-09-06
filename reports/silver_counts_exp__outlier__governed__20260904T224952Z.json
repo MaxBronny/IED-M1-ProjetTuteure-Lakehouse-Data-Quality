@@ -1,0 +1,30 @@
+{
+  "run_tag": "20260904_225431",
+  "file_tag": "exp__outlier__governed__20260904T224952Z",
+  "sources": {
+    "source_a": {
+      "bronze_count": 2297952,
+      "after_nulls": 2253000,
+      "silver_count": 2242775,
+      "dropped_nulls": 44952,
+      "dropped_dedup": 10225,
+      "status": "ok"
+    },
+    "source_b": {
+      "bronze_count": 28724671,
+      "after_nulls": 28724671,
+      "silver_count": 28016839,
+      "dropped_nulls": 0,
+      "dropped_dedup": 707832,
+      "status": "ok"
+    },
+    "source_c": {
+      "bronze_count": 790824,
+      "after_nulls": 790824,
+      "silver_count": 790824,
+      "dropped_nulls": 0,
+      "dropped_dedup": 0,
+      "status": "ok"
+    }
+  }
+}

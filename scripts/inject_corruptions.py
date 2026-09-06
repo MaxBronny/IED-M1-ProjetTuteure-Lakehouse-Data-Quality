@@ -38,6 +38,8 @@ Code retour : 0 = manifest ecrit, 2 = erreur technique.
 """
 
 
+from __future__ import annotations
+
 import argparse
 import json
 import logging

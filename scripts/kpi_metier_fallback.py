@@ -28,6 +28,8 @@ Code retour : 0 = PNG produit, 1 = table vide ou inaccessible,
 """
 
 
+from __future__ import annotations
+
 import argparse
 import logging
 import os

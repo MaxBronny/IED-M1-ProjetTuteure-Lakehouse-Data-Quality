@@ -16,10 +16,16 @@
 
 COMPOSE := docker compose
 
-.PHONY: help up down logs ps clean init ingest validate-bronze validate-silver test-qg-corrupted test-qg-silver test-qg-silver-differential test-audit-runs-failure upload-reports export-gold setup-superset-kpi kpi-metier export-qa setup-superset-qa kpi-qualite export-dashboards test-e2e kpi-metier-fallback test-kpi-values clean-experiments
+# Charge les variables de .env (identifiants MinIO/PostgreSQL) pour les cibles
+# qui les passent aux conteneurs via docker exec ou aux scripts Python.
+-include .env
+export
+
+.PHONY: all help up down logs ps clean init ingest validate-bronze validate-silver test-qg-corrupted test-qg-silver test-qg-silver-differential test-audit-runs-failure upload-reports export-gold setup-superset-kpi kpi-metier export-qa setup-superset-qa kpi-qualite export-dashboards test-e2e kpi-metier-fallback test-kpi-values clean-experiments
 
 help: ## Affiche la liste des cibles disponibles
 	@echo "Cibles disponibles :"
+	@echo "  make all [SCALE=1]              - tout en une commande : stack, init, donnees, run du DAG, dashboards"
 	@echo "  make up                         - demarre l'environnement en arriere-plan"
 	@echo "  make down                       - arrete l'environnement (conteneurs + reseau)"
 	@echo "  make logs                       - affiche les logs de tous les services en suivi"
@@ -46,7 +52,14 @@ help: ## Affiche la liste des cibles disponibles
 	@echo "  make clean-experiments          - dry-run du nettoyage MinIO/reports/logs experimentaux (S8)"
 	@echo "                                    appliquer reellement : make clean-experiments ARGS=\"--yes\""
 
+SCALE ?= 1
+TIMEOUT ?= 3600
+
+all: ## Tout en une commande : stack, init, donnees (SCALE=1), run du DAG, dashboards
+	./scripts/run_all.sh $(SCALE) $(TIMEOUT)
+
 up: ## Demarre l'environnement en arriere-plan
+	@mkdir -p reports && chmod a+rwx reports
 	$(COMPOSE) up -d
 
 down: ## Arrete l'environnement (conteneurs + reseau, volumes preserves)

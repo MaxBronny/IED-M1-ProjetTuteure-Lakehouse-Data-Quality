@@ -22,6 +22,8 @@ Code retour : 0 = OK (ou rien a envoyer), 1 = erreur d'upload,
 """
 
 
+from __future__ import annotations
+
 import argparse
 import logging
 import os

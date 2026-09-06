@@ -1,0 +1,270 @@
+===== 04/09 18:21:51 demarrage stack =====
+docker compose up -d
+ Container lakehouse_spark_master  Running
+ Container lakehouse_spark_worker  Running
+ Container lakehouse_minio  Running
+ Container lakehouse_postgres  Running
+ Container lakehouse_superset  Running
+ Container lakehouse_airflow_scheduler  Running
+ Container lakehouse_airflow_webserver  Running
+ Container lakehouse_postgres  Waiting
+ Container lakehouse_postgres  Waiting
+ Container lakehouse_postgres  Healthy
+ Container lakehouse_postgres  Healthy
+ Container lakehouse_airflow_init  Starting
+ Container lakehouse_airflow_init  Started
+ Container lakehouse_airflow_init  Waiting
+ Container lakehouse_postgres  Waiting
+ Container lakehouse_postgres  Waiting
+ Container lakehouse_airflow_init  Waiting
+ Container lakehouse_postgres  Healthy
+ Container lakehouse_postgres  Healthy
+ Container lakehouse_airflow_init  Exited
+ Container lakehouse_airflow_init  Exited
+lakehouse_airflow_webserver  Up 4 minutes (healthy)
+lakehouse_airflow_scheduler  Up 4 minutes
+lakehouse_spark_worker  Up 4 minutes
+lakehouse_superset  Up 4 minutes (healthy)
+lakehouse_postgres  Up 4 minutes (healthy)
+lakehouse_spark_master  Up 4 minutes
+lakehouse_minio  Up 4 minutes (healthy)
+/app/.venv/lib/python3.10/site-packages/flask_limiter/extension.py:324: UserWarning: Using the in-memory storage for tracking rate limits as no storage was explicitly specified. This is not recommended for production use. See: https://flask-limiter.readthedocs.io#configuring-a-storage-backend for documentation about configuring the storage backend.
+  warnings.warn(
+2026-09-04 16:21:58,379:INFO:alembic.runtime.migration:Context impl SQLiteImpl.
+2026-09-04 16:21:58,379:INFO:alembic.runtime.migration:Will assume non-transactional DDL.
+2026-09-04 16:21:58,498:INFO:superset.app:Syncing configuration to database...
+2026-09-04 16:21:58,501:INFO:superset.app:Configuration sync to database completed successfully
+WARNI [alembic.env] SQLite Database support for metadata databases will         be removed in a future version of Superset.
+INFO  [alembic.env] Starting the migration scripts.
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.env] Migration scripts completed. Duration: 00:00:00
+/app/.venv/lib/python3.10/site-packages/flask_limiter/extension.py:324: UserWarning: Using the in-memory storage for tracking rate limits as no storage was explicitly specified. This is not recommended for production use. See: https://flask-limiter.readthedocs.io#configuring-a-storage-backend for documentation about configuring the storage backend.
+  warnings.warn(
+2026-09-04 16:22:02,011:INFO:alembic.runtime.migration:Context impl SQLiteImpl.
+2026-09-04 16:22:02,011:INFO:alembic.runtime.migration:Will assume non-transactional DDL.
+2026-09-04 16:22:02,132:INFO:superset.app:Syncing configuration to database...
+2026-09-04 16:22:02,136:INFO:superset.app:Configuration sync to database completed successfully
+/app/.venv/lib/python3.10/site-packages/flask_limiter/extension.py:324: UserWarning: Using the in-memory storage for tracking rate limits as no storage was explicitly specified. This is not recommended for production use. See: https://flask-limiter.readthedocs.io#configuring-a-storage-backend for documentation about configuring the storage backend.
+  warnings.warn(
+2026-09-04 16:22:05,413:INFO:alembic.runtime.migration:Context impl SQLiteImpl.
+2026-09-04 16:22:05,413:INFO:alembic.runtime.migration:Will assume non-transactional DDL.
+2026-09-04 16:22:05,533:INFO:superset.app:Syncing configuration to database...
+2026-09-04 16:22:05,536:INFO:superset.app:Configuration sync to database completed successfully
+2026-09-04 16:22:06,285:INFO:superset.security.manager:Syncing role definition
+2026-09-04 16:22:06,294:INFO:superset.security.manager:Syncing Admin perms
+2026-09-04 16:22:06,295:INFO:superset.security.manager:Syncing Alpha perms
+2026-09-04 16:22:06,297:INFO:superset.security.manager:Syncing Gamma perms
+2026-09-04 16:22:06,298:INFO:superset.security.manager:Syncing sql_lab perms
+2026-09-04 16:22:06,299:INFO:superset.security.manager:Fetching a set of all perms to lookup which ones are missing
+2026-09-04 16:22:06,301:INFO:superset.security.manager:Creating missing datasource permissions.
+2026-09-04 16:22:06,304:INFO:superset.security.manager:Creating missing database permissions.
+2026-09-04 16:22:06,305:INFO:superset.security.manager:Cleaning faulty perms
+>>> Attente de MinIO sur http://localhost:9000 ...
+>>> MinIO est disponible.
+>>> Creation du bucket 'lakehouse' (si absent).
+Bucket created successfully `local/lakehouse`.
+>>> Creation des prefixes bronze silver gold quality_reports.
+>>> Contenu du bucket 'lakehouse' :
+>>> Initialisation MinIO terminee.
+>>> Verification du conteneur superset ...
+>>> superset db upgrade ...
+>>> superset fab create-admin ...
+>>> superset init ...
+>>> Initialisation Superset terminee.
+No paused DAGs were found
+===== 04/09 18:22:14 generation scale 20 =====
+18:22:14 | INFO    | Reading Source A raw CSV files from data/initial/source_a
+18:22:15 | INFO    | Source A joined frame: 112650 rows
+18:22:15 | INFO    | Shifted Source A dates by 2400 days 14:53:03 (new range 2023-04-02 → 2025-03-31)
+18:22:15 | INFO    | Augmenting Source A with scale=20 (Faker)
+18:22:21 | INFO    | Source A augmented: 112650 → 2253000 rows
+18:22:21 | INFO    | Writing Source A daily CSV files to data/generated/source_a
+
+18:22:26 | INFO    | Source A done — 2253000 rows, 620 files, 12.0s
+18:22:26 | INFO    | Generating Source B synthetic events
+
+18:38:34 | INFO    | Source B done — 28016839 events, 620 files, 967.8s
+18:38:34 | INFO    | Reading Source C raw CSV files from data/initial/source_c
+18:38:34 | INFO    | Writing Source C monthly Parquet snapshots (24 months)
+
+18:38:34 | INFO    | Source C done — 24 files, 0.4s
+18:38:34 | INFO    | All sources generated in 980.2s (scale=20, seed=42)
+generation terminee 18:38:35 (+16 min) : 8,5G
+===== 04/09 18:38:35 make clean-experiments --yes =====
+>>> Nettoyage experimental. Mode dry-run par defaut.
+>>> Pour appliquer reellement : make clean-experiments ARGS="--yes"
+>>> Pour aussi supprimer reports/{bronze,silver}_report_exp__* : ARGS="--yes --reports"
+./scripts/clean_experiments.sh --yes
+[1/3] Couches MinIO bronze/silver/gold (residus de campagnes anterieures)
+  mc rm --recursive --force local/lakehouse/bronze/
+mc: <ERROR> Failed to remove `local/lakehouse/bronze/` recursively. Access Denied.
+  mc rm --recursive --force local/lakehouse/silver/
+mc: <ERROR> Failed to remove `local/lakehouse/silver/` recursively. Access Denied.
+  mc rm --recursive --force local/lakehouse/gold/
+mc: <ERROR> Failed to remove `local/lakehouse/gold/` recursively. Access Denied.
+  preserve : local/lakehouse/quality_reports/
+
+[2/3] experiments/logs/ (logs des campagnes orchestrees)
+  /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/logs n'existe pas, etape sautee.
+
+[3/3] reports/{bronze,silver}_report_exp__* + silver_counts_exp__* + gold_counts_exp__*
+  saute par defaut. Passer --reports pour nettoyer aussi.
+
+Termine.
+===== 04/09 18:38:35 run_experiments --sequential (injection 7 jeux + 14 runs) =====
+18:38:35 | INFO    | plan : 7 types x 2 configs = 14 runs demandes
+18:38:35 | INFO    | output_dir=data/corrupted_exp experiments_dir=experiments
+18:38:35 | INFO    | [inject] schema_drift : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/.venv/bin/python scripts/inject_corruptions.py --input-dir data/generated --output-dir data/corrupted_exp/schema_drift --manifest-path data/corrupted_exp/schema_drift/_manifest.jsonl --severity medium --seed 42 --sources source_a,source_b,source_c --rate 0 --rate-schema-drift 0.02
+18:43:13 | INFO    |     18:43:13 | INFO    |     duplicate            -> 0
+18:43:13 | INFO    |     18:43:13 | INFO    |     outlier              -> 0
+18:43:13 | INFO    |     18:43:13 | INFO    |     late_data            -> 0
+18:43:13 | INFO    |     18:43:13 | INFO    |     impossible_value     -> 0
+18:43:13 | INFO    |     18:43:13 | INFO    |     invalid_type         -> 0
+18:43:13 | INFO    |     18:43:13 | INFO    | repartition par source :
+18:43:13 | INFO    |     18:43:13 | INFO    |     source_a             -> 24
+18:43:13 | INFO    |     18:43:13 | INFO    |     source_b             -> 15
+18:43:13 | INFO    |     18:43:13 | INFO    |     source_c             -> 0
+18:43:13 | INFO    |     18:43:13 | INFO    | 1264 fichiers corrompus ecrits dans data/corrupted_exp/schema_drift
+18:43:13 | INFO    | [inject] null_spike : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/.venv/bin/python scripts/inject_corruptions.py --input-dir data/generated --output-dir data/corrupted_exp/null_spike --manifest-path data/corrupted_exp/null_spike/_manifest.jsonl --severity medium --seed 42 --sources source_a,source_b --rate 0 --rate-null-spike 0.02
+18:49:26 | INFO    |     18:49:26 | INFO    |     null_spike           -> 605341
+18:49:26 | INFO    |     18:49:26 | INFO    |     duplicate            -> 0
+18:49:26 | INFO    |     18:49:26 | INFO    |     outlier              -> 0
+18:49:26 | INFO    |     18:49:26 | INFO    |     late_data            -> 0
+18:49:26 | INFO    |     18:49:26 | INFO    |     impossible_value     -> 0
+18:49:26 | INFO    |     18:49:26 | INFO    |     invalid_type         -> 0
+18:49:26 | INFO    |     18:49:26 | INFO    | repartition par source :
+18:49:26 | INFO    |     18:49:26 | INFO    |     source_a             -> 44878
+18:49:26 | INFO    |     18:49:26 | INFO    |     source_b             -> 560463
+18:49:26 | INFO    |     18:49:26 | INFO    | 1240 fichiers corrompus ecrits dans data/corrupted_exp/null_spike
+18:49:26 | INFO    | [inject] duplicate : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/.venv/bin/python scripts/inject_corruptions.py --input-dir data/generated --output-dir data/corrupted_exp/duplicate --manifest-path data/corrupted_exp/duplicate/_manifest.jsonl --severity medium --seed 42 --sources source_a --rate 0 --rate-duplicate 0.02
+18:49:34 | INFO    |     18:49:34 | INFO    |     schema_drift         -> 0
+18:49:34 | INFO    |     18:49:34 | INFO    |     null_spike           -> 0
+18:49:34 | INFO    |     18:49:34 | INFO    |     duplicate            -> 44853
+18:49:34 | INFO    |     18:49:34 | INFO    |     outlier              -> 0
+18:49:34 | INFO    |     18:49:34 | INFO    |     late_data            -> 0
+18:49:34 | INFO    |     18:49:34 | INFO    |     impossible_value     -> 0
+18:49:34 | INFO    |     18:49:34 | INFO    |     invalid_type         -> 0
+18:49:34 | INFO    |     18:49:34 | INFO    | repartition par source :
+18:49:34 | INFO    |     18:49:34 | INFO    |     source_a             -> 44853
+18:49:34 | INFO    |     18:49:34 | INFO    | 620 fichiers corrompus ecrits dans data/corrupted_exp/duplicate
+18:49:34 | INFO    | [inject] outlier : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/.venv/bin/python scripts/inject_corruptions.py --input-dir data/generated --output-dir data/corrupted_exp/outlier --manifest-path data/corrupted_exp/outlier/_manifest.jsonl --severity medium --seed 42 --sources source_a,source_b --rate 0 --rate-outlier 0.02
+18:54:11 | INFO    |     18:54:10 | INFO    |     null_spike           -> 0
+18:54:11 | INFO    |     18:54:10 | INFO    |     duplicate            -> 0
+18:54:11 | INFO    |     18:54:10 | INFO    |     outlier              -> 44878
+18:54:11 | INFO    |     18:54:10 | INFO    |     late_data            -> 0
+18:54:11 | INFO    |     18:54:10 | INFO    |     impossible_value     -> 0
+18:54:11 | INFO    |     18:54:10 | INFO    |     invalid_type         -> 0
+18:54:11 | INFO    |     18:54:10 | INFO    | repartition par source :
+18:54:11 | INFO    |     18:54:10 | INFO    |     source_a             -> 44878
+18:54:11 | INFO    |     18:54:10 | INFO    |     source_b             -> 0
+18:54:11 | INFO    |     18:54:10 | INFO    | 1240 fichiers corrompus ecrits dans data/corrupted_exp/outlier
+18:54:11 | INFO    | [inject] late_data : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/.venv/bin/python scripts/inject_corruptions.py --input-dir data/generated --output-dir data/corrupted_exp/late_data --manifest-path data/corrupted_exp/late_data/_manifest.jsonl --severity medium --seed 42 --sources source_b --rate 0 --rate-late-data 0.02
+18:59:57 | INFO    |     18:59:57 | INFO    |     schema_drift         -> 0
+18:59:57 | INFO    |     18:59:57 | INFO    |     null_spike           -> 0
+18:59:57 | INFO    |     18:59:57 | INFO    |     duplicate            -> 0
+18:59:57 | INFO    |     18:59:57 | INFO    |     outlier              -> 0
+18:59:57 | INFO    |     18:59:57 | INFO    |     late_data            -> 560255
+18:59:57 | INFO    |     18:59:57 | INFO    |     impossible_value     -> 0
+18:59:57 | INFO    |     18:59:57 | INFO    |     invalid_type         -> 0
+18:59:57 | INFO    |     18:59:57 | INFO    | repartition par source :
+18:59:57 | INFO    |     18:59:57 | INFO    |     source_b             -> 560255
+18:59:57 | INFO    |     18:59:57 | INFO    | 620 fichiers corrompus ecrits dans data/corrupted_exp/late_data
+18:59:57 | INFO    | [inject] impossible_value : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/.venv/bin/python scripts/inject_corruptions.py --input-dir data/generated --output-dir data/corrupted_exp/impossible_value --manifest-path data/corrupted_exp/impossible_value/_manifest.jsonl --severity medium --seed 42 --sources source_a,source_c --rate 0 --rate-impossible-value 0.02
+19:00:12 | INFO    |     19:00:12 | INFO    |     null_spike           -> 0
+19:00:12 | INFO    |     19:00:12 | INFO    |     duplicate            -> 0
+19:00:12 | INFO    |     19:00:12 | INFO    |     outlier              -> 0
+19:00:12 | INFO    |     19:00:12 | INFO    |     late_data            -> 0
+19:00:12 | INFO    |     19:00:12 | INFO    |     impossible_value     -> 150667
+19:00:12 | INFO    |     19:00:12 | INFO    |     invalid_type         -> 0
+19:00:12 | INFO    |     19:00:12 | INFO    | repartition par source :
+19:00:12 | INFO    |     19:00:12 | INFO    |     source_a             -> 134907
+19:00:12 | INFO    |     19:00:12 | INFO    |     source_c             -> 15760
+19:00:12 | INFO    |     19:00:12 | INFO    | 644 fichiers corrompus ecrits dans data/corrupted_exp/impossible_value
+19:00:12 | INFO    | [inject] invalid_type : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/.venv/bin/python scripts/inject_corruptions.py --input-dir data/generated --output-dir data/corrupted_exp/invalid_type --manifest-path data/corrupted_exp/invalid_type/_manifest.jsonl --severity medium --seed 42 --sources source_a,source_b --rate 0 --rate-invalid-type 0.02
+19:05:23 | INFO    |     19:05:23 | INFO    |     null_spike           -> 0
+19:05:23 | INFO    |     19:05:23 | INFO    |     duplicate            -> 0
+19:05:23 | INFO    |     19:05:23 | INFO    |     outlier              -> 0
+19:05:23 | INFO    |     19:05:23 | INFO    |     late_data            -> 0
+19:05:23 | INFO    |     19:05:23 | INFO    |     impossible_value     -> 0
+19:05:23 | INFO    |     19:05:23 | INFO    |     invalid_type         -> 1256800
+19:05:23 | INFO    |     19:05:23 | INFO    | repartition par source :
+19:05:23 | INFO    |     19:05:23 | INFO    |     source_a             -> 134936
+19:05:23 | INFO    |     19:05:23 | INFO    |     source_b             -> 1121864
+19:05:23 | INFO    |     19:05:23 | INFO    | 1240 fichiers corrompus ecrits dans data/corrupted_exp/invalid_type
+19:05:23 | INFO    | [trigger] exp__schema_drift__baseline__20260904T170523Z conf={"enable_quality_gates":false,"data_subdir":"corrupted_exp/schema_drift"}
+19:34:59 | INFO    | [wait] exp__schema_drift__baseline__20260904T170523Z -> success (1773s)
+19:34:59 | INFO    | [trigger] exp__schema_drift__governed__20260904T173459Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/schema_drift"}
+19:42:31 | INFO    | [wait] exp__schema_drift__governed__20260904T173459Z -> failed (450s)
+19:42:31 | INFO    | [trigger] exp__null_spike__baseline__20260904T174231Z conf={"enable_quality_gates":false,"data_subdir":"corrupted_exp/null_spike"}
+20:11:37 | INFO    | [wait] exp__null_spike__baseline__20260904T174231Z -> success (1743s)
+20:11:37 | INFO    | [trigger] exp__null_spike__governed__20260904T181137Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/null_spike"}
+20:19:09 | INFO    | [wait] exp__null_spike__governed__20260904T181137Z -> failed (450s)
+20:19:09 | INFO    | [trigger] exp__duplicate__baseline__20260904T181909Z conf={"enable_quality_gates":false,"data_subdir":"corrupted_exp/duplicate"}
+20:48:44 | INFO    | [wait] exp__duplicate__baseline__20260904T181909Z -> success (1773s)
+20:48:44 | INFO    | [trigger] exp__duplicate__governed__20260904T184844Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/duplicate"}
+21:22:20 | INFO    | [wait] exp__duplicate__governed__20260904T184844Z -> success (2014s)
+21:22:20 | INFO    | [trigger] exp__outlier__baseline__20260904T192220Z conf={"enable_quality_gates":false,"data_subdir":"corrupted_exp/outlier"}
+21:52:25 | INFO    | [wait] exp__outlier__baseline__20260904T192220Z -> success (1803s)
+21:52:25 | INFO    | [trigger] exp__outlier__governed__20260904T195225Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/outlier"}
+21:59:58 | INFO    | [wait] exp__outlier__governed__20260904T195225Z -> failed (450s)
+21:59:58 | INFO    | [trigger] exp__late_data__baseline__20260904T195958Z conf={"enable_quality_gates":false,"data_subdir":"corrupted_exp/late_data"}
+22:40:35 | INFO    | [wait] exp__late_data__baseline__20260904T195958Z -> success (2434s)
+22:40:35 | INFO    | [trigger] exp__late_data__governed__20260904T204035Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/late_data"}
+23:23:11 | INFO    | [wait] exp__late_data__governed__20260904T204035Z -> failed (2555s)
+23:23:11 | INFO    | [trigger] exp__impossible_value__baseline__20260904T212311Z conf={"enable_quality_gates":false,"data_subdir":"corrupted_exp/impossible_value"}
+23:58:47 | INFO    | [wait] exp__impossible_value__baseline__20260904T212311Z -> success (2134s)
+23:58:47 | INFO    | [trigger] exp__impossible_value__governed__20260904T215847Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/impossible_value"}
+00:06:50 | INFO    | [wait] exp__impossible_value__governed__20260904T215847Z -> failed (480s)
+00:06:50 | INFO    | [trigger] exp__invalid_type__baseline__20260904T220650Z conf={"enable_quality_gates":false,"data_subdir":"corrupted_exp/invalid_type"}
+00:41:56 | INFO    | [wait] exp__invalid_type__baseline__20260904T220650Z -> success (2104s)
+00:41:56 | INFO    | [trigger] exp__invalid_type__governed__20260904T224156Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/invalid_type"}
+00:48:28 | INFO    | [wait] exp__invalid_type__governed__20260904T224156Z -> failed (390s)
+00:48:28 | INFO    | triggers : 0 acceptes, 14 rejetes (journal : experiments/runs.csv)
+00:48:28 | WARNING |   REJETE exp__schema_drift__baseline__20260904T170523Z
+00:48:28 | WARNING |   REJETE exp__schema_drift__governed__20260904T173459Z
+00:48:28 | WARNING |   REJETE exp__null_spike__baseline__20260904T174231Z
+00:48:28 | WARNING |   REJETE exp__null_spike__governed__20260904T181137Z
+00:48:28 | WARNING |   REJETE exp__duplicate__baseline__20260904T181909Z
+00:48:28 | WARNING |   REJETE exp__duplicate__governed__20260904T184844Z
+00:48:28 | WARNING |   REJETE exp__outlier__baseline__20260904T192220Z
+00:48:28 | WARNING |   REJETE exp__outlier__governed__20260904T195225Z
+00:48:28 | WARNING |   REJETE exp__late_data__baseline__20260904T195958Z
+00:48:28 | WARNING |   REJETE exp__late_data__governed__20260904T204035Z
+00:48:28 | WARNING |   REJETE exp__impossible_value__baseline__20260904T212311Z
+00:48:28 | WARNING |   REJETE exp__impossible_value__governed__20260904T215847Z
+00:48:28 | WARNING |   REJETE exp__invalid_type__baseline__20260904T220650Z
+00:48:28 | WARNING |   REJETE exp__invalid_type__governed__20260904T224156Z
+run_experiments exit=2 00:48:28 (+386 min) ; corrupted_exp : 53G ; libre : 23G
+===== 05/09 00:48:28 collect_results + analyze =====
+00:48:28 | WARNING | aucun run de reference propre trouve (non-exp__ + status=success + gold_counts_*.json present) ; les deltas seront NULL
+00:48:29 | INFO    | CSV ecrit : experiments/results.csv
+00:48:29 | INFO    |   lignes totales : 14
+00:48:29 | INFO    |   repartition par config : {'baseline': 7, 'governed': 7}
+00:48:29 | INFO    |   repartition par detection_layer : {'not_triggered': 7, 'bronze': 4, 'none': 1, 'unknown': 1, 'silver': 1}
+00:48:29 | INFO    |   run de reference : (aucun)
+00:48:29 | INFO    | results.csv : 14 lignes, 7 types
+00:48:29 | INFO    | Couverture : 7/7 types attendus presents.
+00:48:33 | INFO    | Ecrit : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/analysis/metrics_summary.csv (7 lignes, 33 colonnes)
+00:48:34 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/detection_per_type.png
+00:48:34 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/kpi_delta_baseline.png
+00:48:34 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/duration_compare.png
+00:48:34 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/violations_count.png
+00:48:38 | INFO    | Ecrit : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/analysis/detection_analysis.md (63 lignes)
+00:48:38 | INFO    | Analyse S8 terminee.
+===== CAMPAGNE TERMINEE 05/09 00:48:38 (+386 min) =====
+  duplicate         baseline  success    29.5 min
+  duplicate         governed  success    33.4 min
+  impossible_value  baseline  success    35.5 min
+  impossible_value  governed  failed      7.5 min
+  invalid_type      baseline  success    34.7 min
+  invalid_type      governed  failed      6.2 min
+  late_data         baseline  success    40.5 min
+  late_data         governed  failed     42.5 min
+  null_spike        baseline  success    28.7 min
+  null_spike        governed  failed      7.4 min
+  outlier           baseline  success    29.6 min
+  outlier           governed  failed      7.0 min
+  schema_drift      baseline  success    29.1 min
+  schema_drift      governed  failed      7.3 min
+  TOTAL 5.65 h (339 min) sur 14 runs  (memoire : 5h54)

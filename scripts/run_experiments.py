@@ -36,6 +36,8 @@ d'environnement (stack absente, argument invalide).
 """
 
 
+from __future__ import annotations
+
 import argparse
 import csv
 import json
@@ -383,7 +385,9 @@ def run(args: argparse.Namespace) -> int:
     # ------------------------------------------------------------------
     # Recap
     # ------------------------------------------------------------------
-    accepted = sum(1 for t in triggers if t["trigger_status"] == "accepted")
+    # En mode --sequential, trigger_status contient le statut final du run
+    # (success / failed) : ce sont des declenchements acceptes, pas des rejets.
+    accepted = sum(1 for t in triggers if t["trigger_status"] in ("accepted", "success", "failed"))
     rejected = len(triggers) - accepted
     log.info("triggers : %d acceptes, %d rejetes (journal : %s)",
              accepted, rejected, csv_path)

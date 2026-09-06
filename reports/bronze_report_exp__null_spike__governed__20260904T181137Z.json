@@ -1,0 +1,466 @@
+{
+  "run_id": "exp__null_spike__governed__20260904T181137Z",
+  "run_timestamp": "20260904_181809",
+  "overall_success": false,
+  "total_passed": 30,
+  "critical_failed": 10,
+  "warning_failed": 1,
+  "sources": {
+    "source_a": {
+      "status": "fail",
+      "rows": 2253000,
+      "passed": 12,
+      "critical_failed": 5,
+      "warning_failed": 0,
+      "details": [
+        {
+          "expectation_type": "expect_table_columns_to_match_set",
+          "kwargs": {
+            "column_set": [
+              "order_id",
+              "customer_id",
+              "customer_city",
+              "customer_state",
+              "order_purchase_timestamp",
+              "product_id",
+              "price",
+              "freight_value",
+              "payment_type",
+              "payment_value"
+            ],
+            "exact_match": true
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonnes presentes"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "order_id"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'order_id' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "customer_id"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'customer_id' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "order_purchase_timestamp"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'order_purchase_timestamp' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "product_id"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'product_id' presente"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "order_id"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "9069 valeurs null dans 'order_id'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "customer_id"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "9107 valeurs null dans 'customer_id'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "customer_city"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'customer_city' sans null"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "customer_state"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "8833 valeurs null dans 'customer_state'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "order_purchase_timestamp"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'order_purchase_timestamp' sans null"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "product_id"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "8941 valeurs null dans 'product_id'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "price"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "8928 valeurs null dans 'price'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "freight_value"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'freight_value' sans null"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "price",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'price' dans les bornes"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "freight_value",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'freight_value' dans les bornes"
+        },
+        {
+          "expectation_type": "expect_column_values_to_match_regex",
+          "kwargs": {
+            "column": "customer_state",
+            "regex": "^[A-Z]{2}$"
+          },
+          "severity": "warning",
+          "success": true,
+          "message": "'customer_state' match regex"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_in_set",
+          "kwargs": {
+            "column": "payment_type",
+            "value_set": [
+              "credit_card",
+              "boleto",
+              "voucher",
+              "debit_card",
+              null
+            ],
+            "parse_strings_as_datetimes": false
+          },
+          "severity": "warning",
+          "success": true,
+          "message": "'payment_type' valeurs dans le set"
+        }
+      ]
+    },
+    "source_b": {
+      "status": "fail",
+      "rows": 28016839,
+      "passed": 6,
+      "critical_failed": 5,
+      "warning_failed": 1,
+      "details": [
+        {
+          "expectation_type": "expect_table_columns_to_match_set",
+          "kwargs": {
+            "column_set": [
+              "event_id",
+              "timestamp",
+              "event_type",
+              "user_id",
+              "product_id",
+              "session_id",
+              "metadata"
+            ],
+            "exact_match": true
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonnes presentes"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "event_id"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'event_id' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "timestamp"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'timestamp' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "event_type"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'event_type' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "session_id"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'session_id' presente"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "event_id"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "139949 valeurs null dans 'event_id'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "timestamp"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'timestamp' sans null"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "event_type"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "140157 valeurs null dans 'event_type'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "user_id"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "140084 valeurs null dans 'user_id'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "session_id"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "140273 valeurs null dans 'session_id'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_unique",
+          "kwargs": {
+            "column": "event_id"
+          },
+          "severity": "critical",
+          "success": false,
+          "message": "139948 doublons dans 'event_id'"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_in_set",
+          "kwargs": {
+            "column": "event_type",
+            "value_set": [
+              "login",
+              "page_view",
+              "add_to_cart",
+              "purchase",
+              "logout"
+            ]
+          },
+          "severity": "warning",
+          "success": false,
+          "message": "'event_type' contient des null non autorises"
+        }
+      ]
+    },
+    "source_c": {
+      "status": "pass",
+      "rows": 790824,
+      "passed": 12,
+      "critical_failed": 0,
+      "warning_failed": 0,
+      "details": [
+        {
+          "expectation_type": "expect_table_columns_to_match_set",
+          "kwargs": {
+            "column_set": [
+              "product_id",
+              "product_category_name",
+              "product_name_lenght",
+              "product_description_lenght",
+              "product_photos_qty",
+              "product_weight_g",
+              "product_length_cm",
+              "product_height_cm",
+              "product_width_cm",
+              "category_name_english",
+              "unit_price",
+              "valid_from",
+              "valid_to"
+            ],
+            "exact_match": false
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonnes presentes"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "product_id"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'product_id' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "valid_from"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'valid_from' presente"
+        },
+        {
+          "expectation_type": "expect_column_to_exist",
+          "kwargs": {
+            "column": "valid_to"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "colonne 'valid_to' presente"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "product_id"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'product_id' sans null"
+        },
+        {
+          "expectation_type": "expect_column_values_to_not_be_null",
+          "kwargs": {
+            "column": "valid_from"
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'valid_from' sans null"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "product_weight_g",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'product_weight_g' dans les bornes"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "product_length_cm",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'product_length_cm' dans les bornes"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "product_height_cm",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'product_height_cm' dans les bornes"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "product_width_cm",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'product_width_cm' dans les bornes"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "product_photos_qty",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'product_photos_qty' dans les bornes"
+        },
+        {
+          "expectation_type": "expect_column_values_to_be_between",
+          "kwargs": {
+            "column": "unit_price",
+            "min_value": 0.0
+          },
+          "severity": "critical",
+          "success": true,
+          "message": "'unit_price' dans les bornes"
+        }
+      ]
+    }
+  }
+}

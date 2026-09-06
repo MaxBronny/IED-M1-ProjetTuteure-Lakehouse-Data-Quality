@@ -27,6 +27,8 @@ Code retour : 0 = dashboard operationnel, 1 = erreur.
 """
 
 
+from __future__ import annotations
+
 import json
 import logging
 import os

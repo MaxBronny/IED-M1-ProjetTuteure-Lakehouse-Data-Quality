@@ -32,6 +32,8 @@ Code retour : 0 = OK, 1 = erreur de lecture ou d'ecriture,
 """
 
 
+from __future__ import annotations
+
 import csv
 import io
 import json

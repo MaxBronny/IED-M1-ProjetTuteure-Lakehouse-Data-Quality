@@ -67,6 +67,9 @@ echo "[1/3] Couches MinIO bronze/silver/gold (residus de campagnes anterieures)"
 if ! docker ps --format '{{.Names}}' | grep -q '^lakehouse_minio$'; then
   echo "  conteneur lakehouse_minio non actif, etape sautee."
 else
+  # L'alias "local" du client mc embarque n'a pas d'identifiants sur un
+  # conteneur neuf : on le (re)declare avec ceux du conteneur.
+  docker exec lakehouse_minio sh -c 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null' 2>/dev/null || true
   for prefix in bronze silver gold; do
     if $DRY_RUN; then
       du_line=$(docker exec lakehouse_minio mc du "local/lakehouse/$prefix" 2>/dev/null || echo "0B  0 objects  $prefix")

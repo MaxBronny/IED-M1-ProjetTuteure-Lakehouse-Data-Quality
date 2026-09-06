@@ -9,39 +9,22 @@
 #   Pour exécuter : Déclenché par le DAG Airflow (spark-submit /opt/spark-jobs/transform_silver.py).
 # =====================================================================
 
-"""Job PySpark de transformation Silver pour les trois sources du Lakehouse.
+"""Job Spark de transformation Silver : nettoie les trois sources Bronze.
 
-Pour chaque source Bronze, ce job :
+Pour chaque source, le job :
+1. lit Bronze dans s3a://lakehouse/bronze/<source>/ ;
+2. nettoie : conversion des types, suppression des espaces autour des
+   chaines, rejet des lignes dont une colonne critique est vide,
+   suppression des doublons sur la cle metier ;
+3. ecrit le resultat en Parquet, decoupe par date, dans
+   s3a://lakehouse/silver/<source>/.
 
-1. lit les donnees Bronze depuis ``s3a://lakehouse/bronze/<source>/`` ;
-2. applique un nettoyage coherent (dedup sur cle, gestion des nulls,
-   casts et normalisation des chaines) ;
-3. ecrit le resultat en Parquet partitionne sous
-   ``s3a://lakehouse/silver/<source>/``.
+Meme bucket lakehouse que Bronze (prefixes bronze/, silver/, gold/,
+quality_reports/), pas de bucket separe. Partitions identiques a Bronze :
+year/month/day pour A (order_purchase_timestamp) et B (timestamp),
+year/month pour C (valid_from).
 
-Convention de stockage
-----------------------
-
-La convention retenue par le projet est un bucket unique ``lakehouse``
-avec les prefixes ``bronze/``, ``silver/``, ``gold/``, ``quality_reports/``
-(voir ``spark/jobs/ingest_bronze.py`` et contrats ``contracts/*.yaml``).
-C'est cette convention qui est utilisee ici, pas un bucket ``silver``
-separe.
-
-Partitionnement Silver
-----------------------
-
-* ``source_a`` (transactions)  : ``year/month/day`` derive de
-  ``order_purchase_timestamp`` (identique a Bronze).
-* ``source_b`` (evenements)    : ``year/month/day`` derive de
-  ``timestamp`` (identique a Bronze).
-* ``source_c`` (products SCD2) : ``year/month`` derive de
-  ``valid_from`` (identique a Bronze).
-
-Lancement typique
------------------
-
-::
+Lancement :
 
     docker compose exec \\
         -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \\
@@ -49,15 +32,12 @@ Lancement typique
         --packages org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262 \\
         /opt/spark-jobs/transform_silver.py [--date 2026-04-15]
 
-Variables d'environnement reconnues :
-
-* ``S3_ENDPOINT``        (defaut : ``http://minio:9000``)
-* ``MINIO_ROOT_USER``    (obligatoire, ou ``AWS_ACCESS_KEY_ID``)
-* ``MINIO_ROOT_PASSWORD``(obligatoire, ou ``AWS_SECRET_ACCESS_KEY``)
-* ``BRONZE_BASE``        (defaut : ``s3a://lakehouse/bronze``)
-* ``SILVER_BASE``        (defaut : ``s3a://lakehouse/silver``)
-* ``REPORT_DIR``         (optionnel : ecrit un recap JSON des volumes)
+Variables d'environnement : S3_ENDPOINT (defaut http://minio:9000),
+MINIO_ROOT_USER / MINIO_ROOT_PASSWORD (obligatoires), BRONZE_BASE et
+SILVER_BASE (defauts s3a://lakehouse/bronze et s3a://lakehouse/silver),
+REPORT_DIR (optionnel : ecrit un recap JSON des volumes traites).
 """
+
 
 from __future__ import annotations
 
@@ -167,10 +147,9 @@ def _trim_or_null(col: str):
 
 
 def _apply_date_filter(df: DataFrame, date: str | None, has_day: bool) -> DataFrame:
-    """Filtre sur une date YYYY-MM-DD si fournie, en exploitant les partitions.
-
-    Si ``has_day`` est vrai, filtre sur year/month/day ;
-    sinon (source_c) filtre sur year/month uniquement.
+    """Ne garde qu'une journee (YYYY-MM-DD) si --date est fourni, via les
+    colonnes de partition : year/month/day si has_day, sinon year/month
+    (source_c).
     """
     if date is None:
         return df
@@ -205,10 +184,10 @@ def _write_silver(
 # Source A : Transactions (CSV -> Parquet Silver)
 # ---------------------------------------------------------------------------
 
-#: Clef de deduplication metier (granularite : ligne de commande).
+# Cle metier pour reperer les doublons : une ligne = une ligne de commande.
 SOURCE_A_DEDUP_KEYS = ["order_id", "product_id"]
 
-#: Colonnes critiques : une ligne Bronze qui a un null ici est rejetee.
+# Colonnes critiques : une ligne avec une valeur vide ici est rejetee.
 SOURCE_A_CRITICAL = [
     "order_id",
     "customer_id",
@@ -223,7 +202,7 @@ def transform_source_a(df: DataFrame) -> tuple[DataFrame, dict]:
 
     df = (
         df
-        # Types explicites (l'ingestion Bronze a utilise inferSchema).
+        # Conversion explicite des types (Bronze avait laisse Spark les deviner).
         .withColumn("price", F.col("price").cast("double"))
         .withColumn("freight_value", F.col("freight_value").cast("double"))
         .withColumn("payment_value", F.col("payment_value").cast("double"))
@@ -231,7 +210,7 @@ def transform_source_a(df: DataFrame) -> tuple[DataFrame, dict]:
             "order_purchase_timestamp",
             F.to_timestamp("order_purchase_timestamp"),
         )
-        # Normalisation des chaines : trim ; vide -> null ; casse reguliere.
+        # Nettoyage des chaines : espaces retires, vide -> null, casse uniforme.
         .withColumn("order_id", _trim_or_null("order_id"))
         .withColumn("customer_id", _trim_or_null("customer_id"))
         .withColumn("product_id", _trim_or_null("product_id"))
@@ -243,10 +222,9 @@ def transform_source_a(df: DataFrame) -> tuple[DataFrame, dict]:
     df = df.dropna(subset=SOURCE_A_CRITICAL)
     after_nulls = df.count()
 
-    # Deduplication : on garde la ligne avec l'horodatage le plus recent
-    # pour chaque couple (order_id, product_id). Cela protege contre les
-    # reprises / fichiers rejoues sans perdre les lignes legitimes
-    # (couples differents).
+    # Doublons : pour chaque couple (order_id, product_id), on garde la ligne
+    # la plus recente. Un fichier rejoue ne cree donc pas de doublon, et les
+    # couples differents sont tous conserves.
     window = Window.partitionBy(*SOURCE_A_DEDUP_KEYS).orderBy(
         F.col("order_purchase_timestamp").desc_nulls_last()
     )
@@ -257,7 +235,7 @@ def transform_source_a(df: DataFrame) -> tuple[DataFrame, dict]:
     )
     silver_count = df.count()
 
-    # Partitionnement identique a Bronze (et suffisant pour Silver).
+    # Memes partitions qu'en Bronze.
     df = (
         df.withColumn("year", F.year("order_purchase_timestamp"))
         .withColumn("month", F.month("order_purchase_timestamp"))
@@ -290,22 +268,16 @@ SOURCE_B_CRITICAL = [
 
 
 def transform_source_b(df: DataFrame) -> tuple[DataFrame, dict]:
-    """Nettoie source_b et retourne (df_silver, stats).
-
-    Aplatit le sous-objet ``metadata`` (device, browser, page) en colonnes
-    de premier niveau pour faciliter l'exploitation Silver.
+    """Nettoie source_b et retourne (df_silver, stats). Le sous-objet metadata
+    (device, browser, page) est mis a plat en trois colonnes.
     """
     bronze_count = df.count()
 
-    # Extraction de metadata.* en colonnes plates si present.
-    # On verifie que metadata est bien un STRUCT : avec un overwrite
-    # dynamique des partitions Bronze, certaines partitions peuvent avoir
-    # ete ecrites avec un schema metadata=STRING (Spark JSON n'a pas pu
-    # inferer la structure, p. ex. partition ou tous les events ont un
-    # metadata vide). Lire l'ensemble fait alors fusionner STRUCT et
-    # STRING -> Spark retombe sur STRING et l'extraction metadata.device
-    # plante. La branche fallback expose les colonnes plates a null,
-    # conservant le schema Silver attendu par les expectations.
+    # metadata est un sous-objet JSON (device, browser, page) : on le met a
+    # plat en trois colonnes. Attention : si une partition Bronze a ete ecrite
+    # sans structure (tous les metadata vides), Spark lit la colonne comme du
+    # texte et l'acces metadata.device planterait. Dans ce cas on cree les
+    # trois colonnes vides pour garder le schema attendu par les tests Silver.
     has_metadata = "metadata" in df.columns
     metadata_is_struct = (
         has_metadata
@@ -344,8 +316,8 @@ def transform_source_b(df: DataFrame) -> tuple[DataFrame, dict]:
     df = df.dropna(subset=SOURCE_B_CRITICAL)
     after_nulls = df.count()
 
-    # Dedup sur event_id (PK contractuelle). Si collision, on conserve la
-    # premiere occurrence (row_number sur un tri deterministe).
+    # Doublons sur event_id (cle primaire du contrat) : on garde la premiere
+    # occurrence dans l'ordre chronologique.
     window = Window.partitionBy(*SOURCE_B_DEDUP_KEYS).orderBy(
         F.col("_ts").asc_nulls_last()
     )
@@ -381,7 +353,7 @@ SOURCE_C_DEDUP_KEYS = ["product_id", "valid_from"]
 
 SOURCE_C_CRITICAL = ["product_id", "valid_from"]
 
-#: Colonnes numeriques "physiques" a caster en double.
+# Colonnes numeriques a convertir en double.
 SOURCE_C_NUMERIC = [
     "product_name_lenght",
     "product_description_lenght",
@@ -418,9 +390,9 @@ def transform_source_c(df: DataFrame) -> tuple[DataFrame, dict]:
     df = df.dropna(subset=SOURCE_C_CRITICAL)
     after_nulls = df.count()
 
-    # Dedup sur (product_id, valid_from). En cas de doublons, on conserve
-    # la ligne avec le valid_to le plus recent (null = enregistrement
-    # actif SCD2, trie en dernier pour etre conserve).
+    # Doublons sur (product_id, valid_from) : on garde la ligne dont valid_to
+    # est le plus recent ; un valid_to vide signifie "enregistrement actif"
+    # (SCD2) et passe en premier pour etre conserve.
     window = Window.partitionBy(*SOURCE_C_DEDUP_KEYS).orderBy(
         F.col("valid_to").desc_nulls_first()
     )
@@ -511,12 +483,9 @@ def _process_source(
 def _write_volume_report(
     report_dir: str, all_stats: dict, run_tag: str, file_tag: str
 ) -> None:
-    """Ecrit un recap JSON des volumes Bronze -> Silver.
-
-    ``run_tag`` est l'horodatage interne du job ; ``file_tag`` est un
-    identifiant stable (run_id Airflow assaini si fourni, sinon run_tag)
-    utilise dans le nom de fichier pour tracer un rapport a une
-    execution precise.
+    """Ecrit un recap JSON des volumes Bronze -> Silver. run_tag = horodatage du
+    job ; file_tag = run_id Airflow rendu utilisable en nom de fichier (sinon
+    run_tag), pour relier le rapport a une execution precise.
     """
     out = Path(report_dir)
     out.mkdir(parents=True, exist_ok=True)

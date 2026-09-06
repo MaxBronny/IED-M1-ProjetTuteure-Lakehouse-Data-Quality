@@ -9,40 +9,36 @@
 #   Pour exécuter : Déployé dans Airflow et déclenché par l'ordonnanceur ou l'interface web ; non exécuté directement.
 # =====================================================================
 
-"""DAG Airflow - Pipeline Lakehouse Bronze + Silver + Gold + Audit.
+"""DAG Airflow du pipeline Lakehouse : Bronze, Silver, Gold et audit.
 
-Pipeline S5 complet : ingestion Bronze, quality gate Bronze, transformation
-Silver, quality gate Silver, agregation Gold, et journal d'audit
-PostgreSQL. L'execution est tracee de bout en bout dans la table
-``audit_runs`` (run_id, commit hash, volumes traites par couche).
+Neuf taches enchainees :
 
-Ordre execute :
-    init_audit_runs
-        -> register_run_start
+    init_audit_runs -> register_run_start
         -> ingest_bronze -> qg_bronze
         -> transform_silver -> qg_silver
         -> aggregate_gold
-            \\
-             -> upload_qg_reports  (trigger_rule=all_done)
-             -> register_run_end   (trigger_rule=all_done)
+            -> upload_qg_reports  (trigger_rule=all_done)
+            -> register_run_end   (trigger_rule=all_done)
 
-Apres chaque execution, les rapports JSON/HTML produits par les quality
-gates sont uploades dans ``s3a://lakehouse/quality_reports/`` et la
-ligne ``audit_runs`` correspondante est completee avec l'horodatage de
-fin, le statut global et les volumes Bronze/Silver/Gold (lus depuis les
-rapports JSON nommes par le run_id).
+Les jobs Spark et les quality gates sont des commandes shell (BashOperator).
+Un quality gate qui renvoie un code different de 0 fait echouer sa tache et
+Airflow n'execute pas la suite : c'est ce qui bloque le pipeline. Les deux
+dernieres taches tournent quoi qu'il arrive (all_done) : les rapports des
+quality gates sont envoyes dans s3a://lakehouse/quality_reports/ et la ligne
+audit_runs du run est completee (fin, statut, volumes Bronze/Silver/Gold lus
+dans les fichiers de comptes nommes d'apres le run_id).
 
-Prerequis runtime :
-  - Volume Docker socket monte dans les conteneurs Airflow
-    (/var/run/docker.sock:/var/run/docker.sock).
-  - Montage ``.git`` read-only sous ``/opt/airflow/git`` pour permettre
-    la lecture du commit hash courant.
-  - Variables d'environnement ``MINIO_ROOT_USER`` / ``MINIO_ROOT_PASSWORD``
-    et ``POSTGRES_USER`` / ``POSTGRES_PASSWORD`` / ``POSTGRES_DB``
-    accessibles dans le conteneur Airflow.
-  - Volumes ``./data``, ``./scripts``, ``./great_expectations``,
-    ``./reports`` montes dans le conteneur Airflow scheduler.
+Deux parametres modifiables au declenchement : enable_quality_gates (false =
+les quality gates ne font rien, mode baseline) et data_subdir (sous-dossier
+de /opt/data/ a ingerer, par exemple corrupted_exp/schema_drift).
+
+Prerequis (voir docker-compose.yml) : socket Docker monte dans le scheduler
+(pour lancer spark-submit dans le conteneur Spark), .git monte en lecture
+seule sous /opt/airflow/git (lecture du commit), variables MINIO_ROOT_USER /
+MINIO_ROOT_PASSWORD et POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB,
+dossiers ./data, ./scripts, ./great_expectations et ./reports montes.
 """
+
 
 from __future__ import annotations
 
@@ -63,12 +59,10 @@ log = logging.getLogger(__name__)
 # Constantes - commandes Bash
 # ---------------------------------------------------------------------------
 
-#: Prefixe spark-submit commun aux jobs Spark. La variable env
-#: REPORT_DIR est positionnee pour que les jobs Silver et Gold
-#: ecrivent leurs recaps volumes au bon endroit (repertoire
-#: ``./reports/`` monte dans le conteneur spark-master via le bind
-#: mount ``./data:/opt/data``; on reutilise ce montage pour y placer
-#: un sous-dossier ``reports``).
+# Debut de commande commun aux trois jobs Spark : docker exec dans le
+# conteneur spark-master, puis spark-submit en mode local. REPORT_DIR indique
+# aux jobs Silver et Gold ou ecrire leurs fichiers de comptes (./reports,
+# monte dans le conteneur sous /opt/reports).
 _SPARK_SUBMIT_PREFIX = (
     "docker exec"
     " -e MINIO_ROOT_USER=$MINIO_ROOT_USER"
@@ -84,27 +78,25 @@ _SPARK_SUBMIT_PREFIX = (
     "com.amazonaws:aws-java-sdk-bundle:1.12.262"
 )
 
-#: Ingestion Bronze (Spark).
+# Job 1 : ingestion Bronze.
 SPARK_SUBMIT_CMD = f"{_SPARK_SUBMIT_PREFIX} /opt/spark-jobs/ingest_bronze.py"
 
-#: Transformation Silver (Spark). Ecrit le rapport volumes avec le run_id.
+# Job 2 : transformation Silver. Le run_id sert a nommer le fichier de comptes.
 SPARK_SILVER_CMD = (
     f"{_SPARK_SUBMIT_PREFIX} /opt/spark-jobs/transform_silver.py"
     ' --run-id "$AIRFLOW_RUN_ID"'
 )
 
-#: Agregation Gold (Spark). Ecrit le rapport volumes avec le run_id.
+# Job 3 : agregation Gold. Meme principe pour le fichier de comptes.
 SPARK_GOLD_CMD = (
     f"{_SPARK_SUBMIT_PREFIX} /opt/spark-jobs/aggregate_gold.py"
     ' --run-id "$AIRFLOW_RUN_ID"'
 )
 
-#: Commande de validation Bronze (genere les rapports dans /opt/reports/).
-#: Wrappee dans un test shell pour le mode baseline : lorsque le DAG est
-#: declenche avec ``params.enable_quality_gates = false`` (configuration
-#: baseline du protocole experimental S7), la commande retourne un simple
-#: ``echo`` et la tache reussit sans evaluer aucune expectation. Par
-#: defaut le flag vaut ``true`` (version gouvernee).
+# Quality gate Bronze (rapports ecrits dans /opt/reports/). Si le DAG est
+# declenche avec enable_quality_gates=false (mode baseline), la commande se
+# reduit a un echo : la tache reussit sans rien verifier. Par defaut le
+# parametre vaut true.
 VALIDATE_BRONZE_CMD = (
     'if [ "{{ params.enable_quality_gates | string | lower }}" = "true" ]; then '
     "python /opt/scripts/validate_bronze.py"
@@ -115,9 +107,8 @@ VALIDATE_BRONZE_CMD = (
     '; else echo "[baseline] quality gate Bronze desactive (enable_quality_gates=false)"; fi'
 )
 
-#: Validation Silver : telecharge les Parquet Silver depuis MinIO et
-#: applique les expectations Silver. Meme bascule baseline/gouvernee
-#: qu'en Bronze.
+# Quality gate Silver : lit les Parquet Silver dans MinIO et applique les
+# suites Silver. Meme bascule baseline / gouvernee qu'en Bronze.
 VALIDATE_SILVER_CMD = (
     'if [ "{{ params.enable_quality_gates | string | lower }}" = "true" ]; then '
     "pip install --quiet minio pyarrow"
@@ -129,7 +120,7 @@ VALIDATE_SILVER_CMD = (
     '; else echo "[baseline] quality gate Silver desactive (enable_quality_gates=false)"; fi'
 )
 
-#: Upload des rapports vers s3a://lakehouse/quality_reports/.
+# Envoi des rapports vers s3a://lakehouse/quality_reports/.
 UPLOAD_REPORTS_CMD = (
     "pip install --quiet minio"
     " && python /opt/scripts/upload_reports_minio.py"
@@ -139,7 +130,7 @@ UPLOAD_REPORTS_CMD = (
 
 
 # ---------------------------------------------------------------------------
-# Audit - helpers (executes dans le conteneur Airflow scheduler)
+# Audit - fonctions utilitaires (executees dans le conteneur scheduler)
 # ---------------------------------------------------------------------------
 
 AUDIT_TABLE_DDL = """
@@ -156,7 +147,7 @@ CREATE TABLE IF NOT EXISTS audit_runs (
 );
 """
 
-#: Emplacements runtime par defaut (montes par docker-compose).
+# Chemins par defaut dans le conteneur (montes par docker-compose).
 GIT_DIR_DEFAULT = "/opt/airflow/git"
 REPORTS_DIR_DEFAULT = "/opt/reports"
 
@@ -175,11 +166,9 @@ def _pg_connect():
 
 
 def _read_commit_hash(git_dir: str = GIT_DIR_DEFAULT) -> str:
-    """Lit le commit SHA courant a partir d'un repertoire ``.git`` monte.
-
-    Retourne ``"unknown"`` si aucune trace Git n'est disponible. Ne
-    leve jamais : la tracabilite Git est best-effort, le pipeline ne
-    doit pas echouer faute de commit hash.
+    """Lit le commit Git courant dans le dossier .git monte. Renvoie "unknown" si
+    rien n'est lisible et ne leve jamais d'erreur : le pipeline ne doit pas
+    echouer pour un commit manquant.
     """
     try:
         head_file = Path(git_dir) / "HEAD"
@@ -191,7 +180,7 @@ def _read_commit_hash(git_dir: str = GIT_DIR_DEFAULT) -> str:
             ref_path = Path(git_dir) / ref
             if ref_path.is_file():
                 return ref_path.read_text().strip()
-            # Peut etre packed-refs
+            # la reference peut aussi etre dans packed-refs
             packed = Path(git_dir) / "packed-refs"
             if packed.is_file():
                 for line in packed.read_text().splitlines():
@@ -203,22 +192,22 @@ def _read_commit_hash(git_dir: str = GIT_DIR_DEFAULT) -> str:
                         return parts[0]
             return "unknown"
         return content
-    except Exception as exc:  # pragma: no cover - garde-fou
+    except Exception as exc:
         log.warning("Lecture commit hash echouee : %s", exc)
         return "unknown"
 
 
 def _sanitize_run_id(run_id: str) -> str:
-    """Assainit un run_id pour en faire un nom de fichier valide."""
+    """Transforme un run_id en nom de fichier valide (remplace ':' '+' etc.)."""
     return re.sub(r"[^A-Za-z0-9._-]+", "_", run_id).strip("_") or "run"
 
 
 # ---------------------------------------------------------------------------
-# Audit - callables Python
+# Audit - fonctions appelees par les PythonOperator
 # ---------------------------------------------------------------------------
 
 def init_audit_runs() -> None:
-    """Cree la table audit_runs si necessaire (idempotent)."""
+    """Cree la table audit_runs si elle n'existe pas encore."""
     log.info("Initialisation de la table audit_runs si absente.")
     with _pg_connect() as conn:
         with conn.cursor() as cur:
@@ -228,7 +217,7 @@ def init_audit_runs() -> None:
 
 
 def register_run_start(**context) -> None:
-    """Insere la ligne audit_runs pour ce run avec status='running'."""
+    """Ecrit la ligne audit_runs du run avec status='running'."""
     run_id = context["run_id"]
     commit_hash = _read_commit_hash()
     log.info("Enregistrement du debut du run : run_id=%s commit=%s",
@@ -267,11 +256,8 @@ def _load_json_if_exists(path: Path) -> dict | None:
 
 
 def _compute_volumes(run_id: str, reports_dir: str) -> dict:
-    """Calcule les volumes traites Bronze/Silver/Gold pour ce run.
-
-    Lit les rapports produits par les jobs : ``silver_counts_*.json``
-    pour Bronze+Silver et ``gold_counts_*.json`` pour Gold. Les noms
-    incluent le run_id assaini (voir ``_sanitize_run_id``).
+    """Volumes Bronze / Silver / Gold du run, lus dans les fichiers de comptes
+    silver_counts_<run>.json et gold_counts_<run>.json ecrits par les jobs.
     """
     file_tag = _sanitize_run_id(run_id)
     d = Path(reports_dir)
@@ -306,24 +292,20 @@ def _compute_volumes(run_id: str, reports_dir: str) -> dict:
 
 
 def register_run_end(**context) -> None:
-    """Finalise la ligne audit_runs : statut, volumes, details.
+    """Complete la ligne audit_runs : fin, statut, volumes, details.
 
-    Ecrit la ligne en UPSERT : si ``register_run_start`` a echoue avant
-    d'inserer une ligne (ex. PostgreSQL indisponible a ce moment-la, ou
-    ``init_audit_runs`` skippe), la ligne est creee ici avec les
-    meilleures informations disponibles. Si elle existe deja, seules les
-    colonnes de cloture sont mises a jour (``started_at`` et
-    ``commit_hash`` deja stockes sont preserves).
-
-    Execution garantie meme en echec d'une etape amont grace au
-    ``trigger_rule='all_done'`` defini sur l'operator.
+    Insertion ou mise a jour : si register_run_start n'a pas pu inserer la
+    ligne (PostgreSQL indisponible, tache sautee), elle est creee ici ; sinon
+    seules les colonnes de fin sont mises a jour et started_at / commit_hash
+    sont conserves. S'execute meme si une tache amont a echoue
+    (trigger_rule='all_done').
     """
     run_id = context["run_id"]
     dag_run = context.get("dag_run")
 
-    # Le statut global est derive de l'etat des taches metier (hors
-    # register_run_end lui-meme et init_audit_runs). Si au moins une
-    # tache critique n'a pas reussi, le run est marque 'failed'.
+    # Statut du run : 'success' seulement si les six taches metier ont
+    # reussi ; sinon 'failed'. On ne regarde ni init_audit_runs ni
+    # register_run_end elle-meme.
     critical = [
         "register_run_start",
         "ingest_bronze",
@@ -343,9 +325,9 @@ def register_run_end(**context) -> None:
 
     commit_hash = _read_commit_hash()
     volumes = _compute_volumes(run_id, REPORTS_DIR_DEFAULT)
-    # Persister la configuration du run (baseline vs gouvernee, sous-repertoire
-    # de donnees) dans audit_runs.details pour que le protocole experimental
-    # S7 puisse distinguer les runs sans s'appuyer sur le seul run_id.
+    # On garde aussi la configuration du run (baseline ou gouvernee, dossier
+    # de donnees) dans audit_runs.details : la campagne experimentale peut
+    # ainsi distinguer les runs sans se fier au seul run_id.
     conf = {}
     if dag_run is not None and getattr(dag_run, "conf", None):
         conf = dict(dag_run.conf)
@@ -357,11 +339,11 @@ def register_run_end(**context) -> None:
 
     with _pg_connect() as conn:
         with conn.cursor() as cur:
-            # Filet de securite : la table doit exister, y compris si
-            # init_audit_runs a ete skippe ou a echoue. DDL idempotente.
+            # Securite : on recree la table si besoin, au cas ou
+            # init_audit_runs aurait ete sautee ou aurait echoue.
             cur.execute(AUDIT_TABLE_DDL)
-            # UPSERT : garantit qu'une ligne existe pour ce run_id a la
-            # sortie, que register_run_start ait tourne ou non.
+            # Insertion ou mise a jour : a la sortie, une ligne existe pour ce
+            # run_id, que register_run_start ait tourne ou non.
             cur.execute(
                 """
                 INSERT INTO audit_runs
@@ -403,22 +385,16 @@ default_args = {
     "retry_delay": timedelta(minutes=2),
 }
 
-#: Params du DAG. Deux leviers permettent au protocole experimental S7
-#: de comparer une configuration baseline (sans quality gates) a la
-#: version gouvernee (complete), sans dupliquer le DAG :
-#:
-#: * ``enable_quality_gates`` (bool, defaut ``True``) : si ``False``,
-#:   les taches ``qg_bronze`` et ``qg_silver`` sont court-circuitees
-#:   (echo no-op) afin de simuler un pipeline sans controle.
-#: * ``data_subdir`` (str, defaut ``"generated"``) : sous-repertoire de
-#:   ``/opt/data/`` consomme par l'ingestion Bronze et la validation
-#:   Bronze. Permet de pointer sur un dataset corrompu precalcule par
-#:   ``scripts/inject_corruptions.py`` (par exemple
-#:   ``corrupted_exp/schema_drift``).
-#:
-#: Les valeurs par defaut reproduisent strictement le comportement
-#: historique du DAG : aucune regression pour les triggers existants
-#: (UI, ``make test-e2e``, ``make test-qg-corrupted``, etc.).
+# Parametres du DAG, modifiables au declenchement. Ils permettent de comparer
+# le pipeline sans controle (baseline) et avec controle (gouverne) avec un
+# seul et meme DAG :
+# * enable_quality_gates (defaut True) : si False, qg_bronze et qg_silver ne
+#   font qu'un echo et reussissent toujours.
+# * data_subdir (defaut "generated") : sous-dossier de /opt/data/ lu par
+#   l'ingestion et le quality gate Bronze ; permet de pointer sur un jeu
+#   corrompu produit par scripts/inject_corruptions.py
+#   (par exemple corrupted_exp/schema_drift).
+# Avec les valeurs par defaut, le DAG se comporte exactement comme avant.
 DAG_PARAMS = {
     "enable_quality_gates": True,
     "data_subdir": "generated",

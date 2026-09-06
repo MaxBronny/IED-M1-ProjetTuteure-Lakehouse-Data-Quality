@@ -20,6 +20,8 @@ Code retour : 0 = tous exportes, 1 = au moins un echec.
 """
 
 
+from __future__ import annotations
+
 import logging
 import os
 import sys

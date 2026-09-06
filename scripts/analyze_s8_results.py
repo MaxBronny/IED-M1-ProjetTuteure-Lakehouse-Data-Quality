@@ -38,6 +38,8 @@ Silver corrige le defaut avant le controle) et ``late_data`` n'est
 detecte que partiellement.
 """
 
+from __future__ import annotations
+
 import csv
 import json
 import logging
@@ -77,6 +79,12 @@ def load_results() -> dict:
         raise FileNotFoundError(f"{RESULTS_CSV} introuvable")
     with RESULTS_CSV.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
+    # Le run de reference est celui retenu par collect_results (colonne
+    # ref_run_id) ; la constante ne sert que si la colonne est absente.
+    global REF_RUN_ID
+    refs = {r.get("ref_run_id") for r in rows if r.get("ref_run_id")}
+    if len(refs) == 1:
+        REF_RUN_ID = refs.pop()
     by_type = {}
     for r in rows:
         by_type.setdefault(r["corruption_type"], {})[r["config"]] = r

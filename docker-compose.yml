@@ -114,7 +114,7 @@ services:
     entrypoint: /bin/bash
     command:
       - -c
-      - airflow db migrate && airflow users create --username "$${_AIRFLOW_WWW_USER_USERNAME}" --password "$${_AIRFLOW_WWW_USER_PASSWORD}" --firstname Admin --lastname User --role Admin --email admin@example.com || true
+      - airflow db migrate && airflow users create --username "$${_AIRFLOW_WWW_USER_USERNAME}" --password "$${_AIRFLOW_WWW_USER_PASSWORD}" --firstname Admin --lastname User --role Admin --email admin@example.com || true; chown -R 50000:0 /opt/airflow/logs
     networks:
       - lakehouse_net
 
@@ -197,7 +197,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     group_add:
       - "${DOCKER_GID:-128}"
-    mem_limit: 16g
+    mem_limit: 48g   # quality gates pandas : > 16 Go a l'echelle 20 (source_b JSONL)
     command: scheduler
     networks:
       - lakehouse_net

@@ -1,0 +1,18 @@
+===== 05/09 02:06:11 run de reference e2e_reference_20260905_000611 =====
+[wait] e2e_reference_20260905_000611 -> success (2025s) 02:39:58
+[taches] ingest_bronze=success transform_silver=success qg_bronze=success qg_silver=success aggregate_gold=success register_run_end=success upload_qg_reports=success init_audit_runs=success register_run_start=success 
+===== collect_results + analyze =====
+02:39:59 | INFO    | run de reference retenu : e2e_reference_20260905_000611
+02:40:00 | INFO    |   lignes totales : 14
+02:40:00 | INFO    |   run de reference : e2e_reference_20260905_000611
+collect+analyze OK
+===== REFERENCE TERMINEE 05/09 02:40:09 =====
+  ref_run_id : e2e_reference_20260905_000611
+  duplicate         baseline delta dim_produit= dim_client= fact_transactions=
+  impossible_value  baseline delta dim_produit= dim_client= fact_transactions=
+  invalid_type      baseline delta dim_produit= dim_client= fact_transactions=
+  late_data         baseline delta dim_produit= dim_client= fact_transactions=
+  null_spike        baseline delta dim_produit= dim_client= fact_transactions=
+  outlier           baseline delta dim_produit= dim_client= fact_transactions=
+  schema_drift      baseline delta dim_produit= dim_client= fact_transactions=
+  TOTAL 14 lignes

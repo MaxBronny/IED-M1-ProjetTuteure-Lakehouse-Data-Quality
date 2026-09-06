@@ -1,0 +1,42 @@
+===== 05/09 00:49:52 rejeu outlier governed (limite scheduler 48g) =====
+scheduler memory=51539607552
+00:49:52 | INFO    | plan : 1 types x 1 configs = 1 runs demandes
+00:49:52 | INFO    | output_dir=data/corrupted_exp experiments_dir=experiments
+00:49:52 | INFO    | [trigger] exp__outlier__governed__20260904T224952Z conf={"enable_quality_gates":true,"data_subdir":"corrupted_exp/outlier"}
+01:25:57 | INFO    | [wait] exp__outlier__governed__20260904T224952Z -> failed (2164s)
+01:25:57 | INFO    | triggers : 0 acceptes, 1 rejetes (journal : experiments/runs.csv)
+01:25:57 | WARNING |   REJETE exp__outlier__governed__20260904T224952Z
+run_experiments exit=2 01:25:57
+===== collect_results + analyze =====
+01:25:58 | WARNING | aucun run de reference propre trouve (non-exp__ + status=success + gold_counts_*.json present) ; les deltas seront NULL
+01:25:58 | INFO    | CSV ecrit : experiments/results.csv
+01:25:58 | INFO    |   lignes totales : 14
+01:25:58 | INFO    |   repartition par config : {'baseline': 7, 'governed': 7}
+01:25:58 | INFO    |   repartition par detection_layer : {'not_triggered': 7, 'bronze': 4, 'none': 1, 'silver': 2}
+01:25:58 | INFO    |   run de reference : (aucun)
+01:25:58 | INFO    | results.csv : 14 lignes, 7 types
+01:25:58 | INFO    | Couverture : 7/7 types attendus presents.
+01:26:03 | INFO    | Ecrit : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/analysis/metrics_summary.csv (7 lignes, 33 colonnes)
+01:26:03 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/detection_per_type.png
+01:26:03 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/kpi_delta_baseline.png
+01:26:03 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/duration_compare.png
+01:26:03 | INFO    | Figure : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/figures/violations_count.png
+01:26:08 | INFO    | Ecrit : /home/maxiiimax/Bureau/FAC/M1/rendu_final/projet-tutore-lakehouse_ORIGINAL_local2/experiments/analysis/detection_analysis.md (63 lignes)
+01:26:08 | INFO    | Analyse S8 terminee.
+collect+analyze OK
+===== REJEU TERMINE 05/09 01:26:08 =====
+  duplicate         baseline  success    29.5 min  not_triggered
+  duplicate         governed  success    33.4 min  none
+  impossible_value  baseline  success    35.5 min  not_triggered
+  impossible_value  governed  failed      7.5 min  bronze
+  invalid_type      baseline  success    34.7 min  not_triggered
+  invalid_type      governed  failed      6.2 min  bronze
+  late_data         baseline  success    40.5 min  not_triggered
+  late_data         governed  failed     42.5 min  silver
+  null_spike        baseline  success    28.7 min  not_triggered
+  null_spike        governed  failed      7.4 min  bronze
+  outlier           baseline  success    29.6 min  not_triggered
+  outlier           governed  failed     35.6 min  silver
+  schema_drift      baseline  success    29.1 min  not_triggered
+  schema_drift      governed  failed      7.3 min  bronze
+  TOTAL 6.13 h (368 min) sur 14 runs  (memoire : 5h54)

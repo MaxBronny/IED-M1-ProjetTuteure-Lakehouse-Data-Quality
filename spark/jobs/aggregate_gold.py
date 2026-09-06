@@ -9,50 +9,28 @@
 #   Pour exécuter : Déclenché par le DAG Airflow (spark-submit /opt/spark-jobs/aggregate_gold.py).
 # =====================================================================
 
-"""Job PySpark d'agregation Gold du Lakehouse (S5 MVP).
+"""Job Spark d'agregation Gold : construit les quatre tables metier.
 
-Ce job construit les tables metier Gold a partir des Parquet Silver
-ecrits par ``transform_silver.py``. Il suit la convention de stockage
-du projet : bucket unique ``lakehouse``, prefixes
-``bronze/``, ``silver/``, ``gold/``, ``quality_reports/``.
+Le job lit les Parquet Silver ecrits par transform_silver.py et produit,
+dans s3a://lakehouse/gold/ (meme bucket lakehouse) :
 
-Tables produites
-----------------
+* fact_transactions/ (partitionne year/month) : achats de source_a agreges
+  par (date, categorie, region) ; la categorie vient de la dimension produit,
+  la region de customer_state.
+* dim_produit/ : une ligne par product_id, dans son etat le plus recent
+  (source_c, historique SCD2).
+* dim_client/ : une ligne par customer_id avec quelques agregats
+  (nb_orders, premiere/derniere commande, total_spent).
+* fact_evenements/ (partitionne year/month) : evenements de source_b
+  agreges par jour (sessions, pages vues, paniers, achats, taux d'abandon).
 
-Quatre objets metier MVP, definis pour etre crediblement derivables
-des donnees reellement disponibles (cf. ``contracts/silver/*.yaml``).
-La specification complete des KPI produits, de leur grain et des
-jointures employees est maintenue dans la section "KPI de la couche
-Gold" du ``README.md``.
+La definition detaillee des KPI (colonnes, niveau de detail, jointures) est
+dans la section "KPI de la couche Gold" du README.md.
 
-* ``gold/fact_transactions/`` (Parquet, partitionne ``year/month``) :
-  agregats jour x categorie x region des achats source_a, enrichi de
-  la dimension produit source_c pour la categorie et de la region via
-  ``customer_state``. Grain ligne : ``(date, category, region)``.
+Toutes les ecritures sont en overwrite avec partitionOverwriteMode=dynamic :
+relancer le job ne touche que les partitions reproduites.
 
-* ``gold/dim_produit/`` (Parquet) : dimension produit derivee de la
-  source_c SCD2, filtree sur l'enregistrement actif
-  (``valid_to IS NULL``). Grain : ``product_id``.
-
-* ``gold/dim_client/`` (Parquet) : dimension client derivee de
-  source_a, enrichie d'agregats simples (nb_orders, first/last_order,
-  total_spent). Grain : ``customer_id``.
-
-* ``gold/fact_evenements/`` (Parquet, partitionne ``year/month``) :
-  agregats journaliers des evenements source_b (sessions, page_views,
-  add_to_cart, purchases, taux d'abandon panier). Grain : ``date``.
-
-Convention d'ecriture
----------------------
-
-Toutes les ecritures utilisent ``overwrite`` avec
-``spark.sql.sources.partitionOverwriteMode = dynamic`` : le job est
-rejouable sans effet de bord sur les partitions non reproduites.
-
-Lancement typique
------------------
-
-::
+Lancement :
 
     docker compose exec \\
         -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \\
@@ -62,15 +40,12 @@ Lancement typique
         --packages org.apache.hadoop:hadoop-aws:3.3.4,com.amazonaws:aws-java-sdk-bundle:1.12.262 \\
         /opt/spark-jobs/aggregate_gold.py
 
-Variables d'environnement reconnues :
-
-* ``S3_ENDPOINT``        (defaut : ``http://minio:9000``)
-* ``MINIO_ROOT_USER``    (obligatoire, ou ``AWS_ACCESS_KEY_ID``)
-* ``MINIO_ROOT_PASSWORD``(obligatoire, ou ``AWS_SECRET_ACCESS_KEY``)
-* ``SILVER_BASE``        (defaut : ``s3a://lakehouse/silver``)
-* ``GOLD_BASE``          (defaut : ``s3a://lakehouse/gold``)
-* ``REPORT_DIR``         (optionnel : ecrit un recap JSON des volumes)
+Variables d'environnement : S3_ENDPOINT (defaut http://minio:9000),
+MINIO_ROOT_USER / MINIO_ROOT_PASSWORD (obligatoires), SILVER_BASE et
+GOLD_BASE (defauts s3a://lakehouse/silver et s3a://lakehouse/gold),
+REPORT_DIR (optionnel : recap JSON des volumes).
 """
+
 
 from __future__ import annotations
 
@@ -173,7 +148,7 @@ def build_spark(cfg: dict) -> SparkSession:
 # ---------------------------------------------------------------------------
 
 def _read_silver(spark: SparkSession, silver_base: str, name: str) -> DataFrame:
-    """Lit une source Silver Parquet depuis ``silver_base/name/``."""
+    """Lit une source Silver Parquet depuis silver_base/name/."""
     path = f"{silver_base}/{name}"
     log.info("[%s] Lecture Silver : %s", name, path)
     return spark.read.parquet(path)
@@ -185,7 +160,7 @@ def _write_gold(
     name: str,
     partition_cols: list[str] | None = None,
 ) -> None:
-    """Ecrit en Parquet overwrite (dynamique si partitionne) sous gold/<name>/."""
+    """Ecrit la table en Parquet sous gold/<name>/ (partitionnee si demande)."""
     out = f"{gold_base}/{name}"
     writer = df.write.mode("overwrite").format("parquet")
     if partition_cols:
@@ -204,16 +179,10 @@ def _write_gold(
 # ---------------------------------------------------------------------------
 
 def build_dim_produit(df_c: DataFrame) -> DataFrame:
-    """Construit la dimension produit a partir de source_c SCD2.
-
-    Regle : une ligne par product_id, correspondant a son etat le
-    plus recent connu (enregistrement "courant" SCD2). Pour chaque
-    product_id on garde la ligne avec :
-      1. valid_to NULL si presente (enregistrement actif), sinon
-      2. valid_from le plus recent.
-    Cela reste correct si les donnees ne contiennent que des
-    snapshots fermes (cas des donnees generees MVP, ou toutes les
-    lignes ont un valid_to non null).
+    """Dimension produit : une ligne par product_id, dans son etat le plus
+    recent. On garde en priorite la ligne dont valid_to est vide (enregistrement
+    actif SCD2), sinon celle au valid_from le plus recent. Fonctionne aussi
+    quand toutes les lignes ont un valid_to (cas des donnees generees).
     """
     window = Window.partitionBy("product_id").orderBy(
         F.col("valid_to").desc_nulls_first(),
@@ -243,11 +212,9 @@ def build_dim_produit(df_c: DataFrame) -> DataFrame:
 # ---------------------------------------------------------------------------
 
 def build_dim_client(df_a: DataFrame) -> DataFrame:
-    """Construit la dimension client a partir de source_a.
-
-    Enrichie d'agregats simples pour en faire une dimension utile :
-    nb_orders (distinct order_id), first/last_order_ts, total_spent
-    (somme payment_value non null).
+    """Dimension client (une ligne par customer_id) avec quelques agregats :
+    nb_orders (commandes distinctes), premiere et derniere commande,
+    total_spent (somme de payment_value).
     """
     return (
         df_a.groupBy("customer_id")
@@ -267,12 +234,10 @@ def build_dim_client(df_a: DataFrame) -> DataFrame:
 # ---------------------------------------------------------------------------
 
 def build_fact_transactions(df_a: DataFrame, dim_produit: DataFrame) -> DataFrame:
-    """Agrege les transactions par (date, category, region).
-
-    * date    : date(order_purchase_timestamp)
-    * category: category_name_english de la dimension produit (fallback
-                'unknown' si produit absent du referentiel)
-    * region  : customer_state (code BR 2 lettres)
+    """Agrege les achats par (date, category, region) : date = jour de la
+    commande ; category = categorie anglaise de la dimension produit
+    ('unknown' si le produit est absent du catalogue) ; region =
+    customer_state (code etat sur 2 lettres).
     """
     joined = df_a.join(
         dim_produit.select("product_id", "category_name_english"),
@@ -309,19 +274,16 @@ def build_fact_transactions(df_a: DataFrame, dim_produit: DataFrame) -> DataFram
 # ---------------------------------------------------------------------------
 
 def build_fact_evenements(df_b: DataFrame) -> DataFrame:
-    """Agrege les evenements par jour avec KPI sessions et abandon panier.
-
-    * Colonne ``timestamp`` est une chaine ISO en Silver ; on parse en
-      to_timestamp puis date().
-    * Taux d'abandon panier = 1 - (sessions ayant converti / sessions
-      ayant ajoute au panier). Null si le denominateur est 0 (aucune
-      session n'a ajoute au panier ce jour-la, le KPI n'a pas de sens).
+    """Agrege les evenements par jour, avec les indicateurs de sessions et le
+    taux d'abandon panier. timestamp est une chaine en Silver : on la
+    convertit en date. Taux d'abandon = 1 - (sessions avec achat / sessions
+    avec panier) ; vide si aucune session n'a mis d'article au panier ce jour.
     """
     df = df_b.withColumn("_ts", F.to_timestamp("timestamp")).withColumn(
         "date", F.to_date("_ts")
     )
 
-    # Sessions distinctes ayant au moins un add_to_cart / purchase.
+    # Pour chaque session du jour : a-t-elle eu un ajout au panier ? un achat ?
     per_session = (
         df.groupBy("date", "session_id")
         .agg(
@@ -339,7 +301,7 @@ def build_fact_evenements(df_b: DataFrame) -> DataFrame:
         F.sum("has_purchase").alias("nb_sessions_with_purchase"),
     )
 
-    # Compteurs d'evenements (indicateurs bruts).
+    # Compteurs simples par jour (nombre d'evenements, d'utilisateurs, etc.).
     event_agg = df.groupBy("date").agg(
         F.count(F.lit(1)).alias("nb_events"),
         F.countDistinct("user_id").alias("nb_users"),
@@ -380,7 +342,7 @@ def _safe_count(df: DataFrame) -> int:
     """Renvoie le count d'un DataFrame, ou -1 en cas d'erreur."""
     try:
         return df.count()
-    except Exception as exc:  # pragma: no cover - garde-fou
+    except Exception as exc:
         log.warning("count() a echoue : %s", exc)
         return -1
 
@@ -445,11 +407,9 @@ def run_pipeline(spark: SparkSession, cfg: dict) -> dict:
 def _write_volume_report(
     report_dir: str, stats: dict, run_tag: str, file_tag: str
 ) -> None:
-    """Ecrit un recap JSON des volumes Silver -> Gold.
-
-    ``run_tag`` est l'horodatage interne du job ; ``file_tag`` est un
-    identifiant stable (run_id Airflow assaini si fourni, sinon run_tag)
-    utilise dans le nom de fichier.
+    """Ecrit un recap JSON des volumes Silver -> Gold. run_tag = horodatage du
+    job ; file_tag = run_id Airflow rendu utilisable en nom de fichier (sinon
+    run_tag).
     """
     out = Path(report_dir)
     out.mkdir(parents=True, exist_ok=True)
