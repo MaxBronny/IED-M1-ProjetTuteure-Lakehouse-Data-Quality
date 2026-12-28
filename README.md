@@ -1,5 +1,9 @@
 # Lakehouse Bronze / Silver / Gold avec Quality Gates
 
+<p align="center">
+  <img src="docs/Page_de_presentation_memoire.png" alt="Page de présentation du mémoire" width="450">
+</p>
+
 Projet tuteuré de Master 1 Informatique, parcours Big Data (Université Paris 8, année 2025-2026).
 Auteur : Maxime Bronny.
 
@@ -254,7 +258,7 @@ Deux paramètres peuvent être modifiés au déclenchement :
 ├── experiments/                         résultats, analyse, figures et journaux de la campagne
 ├── reports/                             rapports JSON / HTML des quality gates des runs livrés
 ├── superset/dashboards/                 exports réimportables des deux dashboards
-├── docs/                                cahier des charges, documentation technique, mémoire, schéma d'exécution
+├── docs/                                cahier des charges, documentation technique, mémoire et sa page de présentation, schéma d'exécution
 ├── presentation/                        diaporama de soutenance
 ├── docker/superset/Dockerfile           image Superset avec le driver PostgreSQL
 ├── docker-compose.yml                   les 8 services
