@@ -17,6 +17,9 @@ respectée, le pipeline s'arrête avant que la donnée n'atteigne la couche mét
 Le projet tourne entièrement en local avec Docker Compose. Les données d'entrée sont construites
 à partir du jeu de données public Olist (commerce en ligne brésilien), fourni dans `data/initial/`.
 
+Source des données : [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce),
+publié sur Kaggle sous licence CC BY-NC-SA 4.0.
+
 ## 2. Objectifs du projet
 
 - Ingérer trois sources de formats différents (CSV, JSON Lines, Parquet).
